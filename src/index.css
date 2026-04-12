@@ -1,0 +1,12 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html, body, #root { height: 100%; margin: 0; background: #0a0a0f; }
+body { -webkit-font-smoothing: antialiased; }
+
+@keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+.animate-in { animation: fadeIn 0.4s ease-out; }
+.fade-in { animation: fadeIn 0.4s ease-out; }
+.duration-200 { animation-duration: 0.2s; }
+.duration-500 { animation-duration: 0.5s; }
