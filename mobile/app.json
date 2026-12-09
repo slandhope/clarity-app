@@ -1,0 +1,24 @@
+{
+  "expo": {
+    "name": "Clarity",
+    "slug": "clarity",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#0e1210",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.slandhope.clarity"
+    },
+    "android": {
+      "package": "com.slandhope.clarity",
+      "backgroundColor": "#0e1210"
+    },
+    "plugins": [
+      "expo-video",
+      "expo-audio",
+      "expo-status-bar",
+      "expo-font"
+    ]
+  }
+}
