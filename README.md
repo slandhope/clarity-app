@@ -1,47 +1,27 @@
-# Clarity — Mental Clarity Coach
+# Clarity
 
-A beautiful, habit-forming mental clarity app with an AI coach powered by Claude.
+A daily mental clarity practice: seven scored habits, a nature studio with focus timer and study notes, a week view, and a coach.
 
-## Deploy to Railway
-
-1. **Push this folder to a GitHub repo:**
-   ```bash
-   git init
-   git add .
-   git commit -m "Initial Clarity app"
-   git branch -M main
-   git remote add origin https://github.com/YOUR_USERNAME/clarity.git
-   git push -u origin main
-   ```
-
-2. **Create a Railway project:**
-   - Go to https://railway.app/new
-   - Click **Deploy from GitHub repo**
-   - Select your `clarity` repo
-   - Railway auto-detects Node.js and runs `npm install && npm run build`, then `npm start`
-
-3. **Add your Anthropic API key:**
-   - In your Railway project → **Variables** tab
-   - Add: `ANTHROPIC_API_KEY` = `sk-ant-...` (get one at https://console.anthropic.com)
-
-4. **Generate a public domain:**
-   - Project → **Settings** → **Networking** → **Generate Domain**
-   - Your app is live at `https://clarity-production-xxxx.up.railway.app`
-
-## Local dev
+## Local
 
 ```bash
 npm install
-npm run dev          # vite dev server on :5173
-# or full build + server:
-npm run build && ANTHROPIC_API_KEY=sk-ant-... npm start
+npm test
+npm run dev
 ```
 
-## Stack
+The dev server runs at http://localhost:5173 and proxies `/api` to the Express server on port 3000.
 
-- React 18 + Vite
-- Tailwind CSS
-- Recharts (dashboard)
-- Lucide (icons)
-- Express (static + /api/chat proxy to Anthropic)
-- localStorage for persistence
+```bash
+npm run build
+npm start
+```
+
+## Environment
+
+- `GROQ_API_KEY` — coach, weekly notes, and study lessons
+- `DATABASE_URL` — optional sync and scheduled morning, evening, and weekly agents
+- `DATABASE_SSL=disable` — local Postgres without SSL
+- `PORT` — server port, default 3000
+
+Habits, mood, and lessons stay in the browser when the database is not configured.
