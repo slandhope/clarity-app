@@ -1,6 +1,6 @@
 # Clarity
 
-A daily mental clarity practice: seven scored habits, a nature studio with focus timer and study notes, a week view, and a coach.
+A mental clarity coach: today's score, seven habits, progress, and a chat coach.
 
 ## Expo Go
 
@@ -14,7 +14,7 @@ npx expo start
 
 Scan the QR code with Expo Go on Android, or with the Camera app on iPhone. The phone and computer need to be on the same Wi-Fi. If they are not, use `npx expo start --tunnel`.
 
-Habits, scenes, sound, and the timer work with no server. Coach, study, and the weekly note need the API on a URL the phone can reach:
+Habits and the score work with no server. The coach and the weekly insight need the API on a URL the phone can reach:
 
 ```bash
 GROQ_API_KEY=your-key npm start

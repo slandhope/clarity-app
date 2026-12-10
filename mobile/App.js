@@ -1,12 +1,13 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Ionicons } from "@expo/vector-icons";
-import { setAudioModeAsync, useAudioPlayer } from "expo-audio";
+import { Fraunces_300Light } from "@expo-google-fonts/fraunces";
+import { Inter_300Light, Inter_400Regular, Inter_500Medium } from "@expo-google-fonts/inter";
+import { useFonts } from "expo-font";
+import { LinearGradient } from "expo-linear-gradient";
 import { StatusBar } from "expo-status-bar";
-import { useVideoPlayer, VideoView } from "expo-video";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import {
-  KeyboardAvoidingView,
-  Platform,
+  Modal,
   Pressable,
   ScrollView,
   Share,
@@ -16,165 +17,81 @@ import {
   View,
 } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
-import Svg, { Circle } from "react-native-svg";
-import {
-  computeStreak,
-  encouragement,
-  formatClock,
-  greeting,
-  habitRates,
-  lastNDays,
-  localDateKey,
-  nextMilestone,
-  parseLesson,
-  sanitizeHistory,
-  scoreForIds,
-} from "../src/lib/clarity.js";
-import { COACH_PROMPTS, HABITS, MILESTONES, MOODS, TIMER_PRESETS } from "../src/lib/content.js";
+import Svg, { Circle, Polyline } from "react-native-svg";
 
-const STORAGE_KEY = "clarity-app-v1";
-const API = process.env.EXPO_PUBLIC_API_URL || "";
-const HABIT_IDS = HABITS.map((habit) => habit.id);
-
-const CLIPS = {
-  bloom: {
-    label: "Bloom",
-    blurb: "Soft light. A slower breath.",
-    track: "Valley Sunset",
-    video: require("../public/video/ocean.mp4"),
-    audio: require("../public/audio/valley-sunset.mp3"),
-  },
-  forest: {
-    label: "Forest",
-    blurb: "A creek under the trees.",
-    track: "Forest Walk",
-    video: require("../public/video/forest.mp4"),
-    audio: require("../public/audio/forest-walk.mp3"),
-  },
-  shore: {
-    label: "Shore",
-    blurb: "Tide coming in. Room to think.",
-    track: "Relax Beat",
-    video: require("../public/video/rain.mp4"),
-    audio: require("../public/audio/relax-beat.mp3"),
-  },
-  rain: {
-    label: "Rain",
-    blurb: "Weather on the glass.",
-    track: "Spirit in the Wood",
-    video: require("../public/video/waterfall.mp4"),
-    audio: require("../public/audio/spirit-in-the-wood.mp3"),
-  },
-};
-
-const ICONS = {
-  sleep: "moon",
-  exercise: "barbell",
-  hydration: "water",
-  meditation: "leaf",
-  nutrition: "nutrition",
-  breathwork: "cloud",
-  screens: "phone-portrait",
-};
-
-const TABS = [
-  { id: "today", label: "Today", icon: "sunny" },
-  { id: "studio", label: "Studio", icon: "book" },
-  { id: "insights", label: "Insights", icon: "stats-chart" },
-  { id: "coach", label: "Coach", icon: "chatbubble" },
+const HABITS = [
+  { id: "sleep", label: "8 hours of sleep", short: "Sleep", icon: "moon", color: "#a78bfa" },
+  { id: "exercise", label: "30 min of movement", short: "Exercise", icon: "barbell", color: "#f472b6" },
+  { id: "hydration", label: "2L of water", short: "Hydration", icon: "water", color: "#60a5fa" },
+  { id: "meditation", label: "10 min mindfulness", short: "Mindfulness", icon: "leaf", color: "#34d399" },
+  { id: "nutrition", label: "Whole foods meal", short: "Nutrition", icon: "nutrition", color: "#fb923c" },
+  { id: "breathwork", label: "Stress reset (breathwork)", short: "Breathwork", icon: "cloud", color: "#22d3ee" },
+  { id: "screens", label: "No screens 1hr before bed", short: "Screens", icon: "phone-portrait", color: "#facc15" },
 ];
 
-function ScoreRing({ score }) {
-  const size = 116;
-  const stroke = 8;
-  const radius = (size - stroke) / 2;
-  const circ = 2 * Math.PI * radius;
-  const offset = circ - (Math.max(0, Math.min(100, score)) / 100) * circ;
+const PROMPTS = [
+  "Why is sleep so important for focus?",
+  "I'm feeling foggy — what should I do?",
+  "Explain the science behind my streak",
+];
+
+const API = process.env.EXPO_PUBLIC_API_URL || "";
+const todayKey = () => new Date().toISOString().split("T")[0];
+
+function scoreLine(score) {
+  if (score === 100) return "Perfect day. Your brain thanks you.";
+  if (score >= 70) return "Strong day. Keep the momentum.";
+  if (score >= 40) return "Making progress. One more habit?";
+  return "Start small. Pick one thing.";
+}
+
+function Trend({ data }) {
+  const w = 280;
+  const h = 110;
+  const max = 100;
+  const points = data.map((item, index) => {
+    const x = data.length === 1 ? w / 2 : (index / (data.length - 1)) * w;
+    const y = h - (item.score / max) * (h - 16) - 8;
+    return `${x},${y}`;
+  }).join(" ");
   return (
-    <View style={{ width: size, height: size, alignItems: "center", justifyContent: "center" }}>
-      <Svg width={size} height={size} style={StyleSheet.absoluteFill}>
-        <Circle cx={size / 2} cy={size / 2} r={radius} stroke="rgba(246,241,231,0.12)" strokeWidth={stroke} fill="none" />
-        <Circle
-          cx={size / 2}
-          cy={size / 2}
-          r={radius}
-          stroke={score >= 100 ? "#9dccb0" : "#e6c27a"}
-          strokeWidth={stroke}
-          fill="none"
-          strokeDasharray={`${circ} ${circ}`}
-          strokeDashoffset={offset}
-          strokeLinecap="round"
-          rotation="-90"
-          origin={`${size / 2}, ${size / 2}`}
-        />
+    <View>
+      <Svg width="100%" height={h} viewBox={`0 0 ${w} ${h}`}>
+        <Polyline points={points} fill="none" stroke="#a78bfa" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
+        {data.map((item, index) => {
+          const x = data.length === 1 ? w / 2 : (index / (data.length - 1)) * w;
+          const y = h - (item.score / max) * (h - 16) - 8;
+          return <Circle key={item.day + index} cx={x} cy={y} r="3" fill="#a78bfa" />;
+        })}
       </Svg>
-      <Text style={styles.scoreNum}>{score}</Text>
+      <View style={styles.trendDays}>
+        {data.map((item) => <Text key={item.day + item.score} style={styles.trendDay}>{item.day}</Text>)}
+      </View>
     </View>
   );
 }
 
-async function ask(system, content) {
-  if (!API) throw new Error("No API");
-  const res = await fetch(`${API.replace(/\/$/, "")}/api/chat`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ system, messages: [{ role: "user", content }] }),
-  });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error || "chat failed");
-  return data.content?.map((part) => part.text || "").join("\n").trim() || "";
-}
-
 export default function App() {
+  const [fontsLoaded] = useFonts({ Fraunces_300Light, Inter_300Light, Inter_400Regular, Inter_500Medium });
   const [loaded, setLoaded] = useState(false);
   const [history, setHistory] = useState({});
-  const [moods, setMoods] = useState({});
-  const [messages, setMessages] = useState([]);
-  const [insight, setInsight] = useState(null);
-  const [profile, setProfile] = useState({ name: "", onboarded: false });
-  const [sceneId, setSceneId] = useState("bloom");
-  const [volume, setVolume] = useState(0.7);
-  const [soundOn, setSoundOn] = useState(false);
   const [view, setView] = useState("today");
+  const [chatOpen, setChatOpen] = useState(false);
+  const [messages, setMessages] = useState([]);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
-  const [studyInput, setStudyInput] = useState("");
-  const [studyBusy, setStudyBusy] = useState(false);
-  const [lesson, setLesson] = useState(null);
-  const [lessonIndex, setLessonIndex] = useState(0);
-  const [preset, setPreset] = useState(25);
-  const [timerLeft, setTimerLeft] = useState(25 * 60);
-  const [timerRunning, setTimerRunning] = useState(false);
-  const [focusSessions, setFocusSessions] = useState({});
-  const [step, setStep] = useState(0);
-  const [nameDraft, setNameDraft] = useState("");
-  const scene = CLIPS[sceneId] || CLIPS.bloom;
-
-  const video = useVideoPlayer(CLIPS.bloom.video, (player) => {
-    player.loop = true;
-    player.muted = true;
-    player.play();
-  });
-  const audio = useAudioPlayer(CLIPS.bloom.audio);
+  const [weeklyInsight, setWeeklyInsight] = useState(null);
+  const [celebrating, setCelebrating] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
 
   useEffect(() => {
-    setAudioModeAsync({ playsInSilentMode: true }).catch(() => {});
-  }, []);
-
-  useEffect(() => {
-    AsyncStorage.getItem(STORAGE_KEY)
+    AsyncStorage.getItem("clarity-data")
       .then((raw) => {
         if (!raw) return;
         const data = JSON.parse(raw);
-        setHistory(sanitizeHistory(data.history, HABIT_IDS));
-        setMoods(data.moods || {});
-        setMessages(Array.isArray(data.messages) ? data.messages : []);
-        setInsight(data.insight || null);
-        setProfile(data.profile || { name: "", onboarded: false });
-        if (CLIPS[data.sceneId]) setSceneId(data.sceneId);
-        if (typeof data.volume === "number") setVolume(data.volume);
-        setFocusSessions(data.focusSessions || {});
-        setLesson(data.lesson || null);
+        setHistory(data.history || {});
+        setMessages(data.messages || []);
+        setWeeklyInsight(data.weeklyInsight || null);
       })
       .catch(() => {})
       .finally(() => setLoaded(true));
@@ -182,108 +99,109 @@ export default function App() {
 
   useEffect(() => {
     if (!loaded) return;
-    AsyncStorage.setItem(
-      STORAGE_KEY,
-      JSON.stringify({ history, moods, messages, insight, profile, sceneId, volume, focusSessions, lesson })
-    ).catch(() => {});
-  }, [loaded, history, moods, messages, insight, profile, sceneId, volume, focusSessions, lesson]);
+    AsyncStorage.setItem("clarity-data", JSON.stringify({ history, messages, weeklyInsight })).catch(() => {});
+  }, [history, messages, weeklyInsight, loaded]);
 
-  useEffect(() => {
-    video.loop = true;
-    video.muted = true;
-    video.replace(scene.video);
-    video.play();
-  }, [scene.video, video]);
-
-  useEffect(() => {
-    audio.loop = true;
-    audio.volume = volume;
-    audio.replace(scene.audio);
-    if (soundOn) audio.play();
-    else audio.pause();
-  }, [scene.audio, soundOn, audio]);
-
-  useEffect(() => {
-    audio.volume = volume;
-  }, [audio, volume]);
-
-  useEffect(() => {
-    if (!timerRunning) return undefined;
-    const id = setInterval(() => {
-      setTimerLeft((value) => {
-        if (value <= 1) {
-          setTimerRunning(false);
-          const key = localDateKey();
-          setFocusSessions((sessions) => ({ ...sessions, [key]: (sessions[key] || 0) + 1 }));
-          return 0;
-        }
-        return value - 1;
-      });
-    }, 1000);
-    return () => clearInterval(id);
-  }, [timerRunning]);
-
-  const today = localDateKey();
+  const today = todayKey();
   const todayHabits = history[today] || [];
-  const score = scoreForIds(todayHabits, HABITS);
-  const streak = computeStreak(history);
-  const week = useMemo(() => lastNDays(history, HABITS, 7), [history]);
-  const rates = useMemo(() => habitRates(HABITS, history, 7), [history]);
-  const milestone = nextMilestone(streak, MILESTONES);
+  const score = Math.round((todayHabits.length / HABITS.length) * 100);
+  const streak = (() => {
+    let count = 0;
+    const cursor = new Date();
+    while (count < 4000) {
+      const key = cursor.toISOString().split("T")[0];
+      if ((history[key] || []).length >= Math.ceil(HABITS.length / 2)) {
+        count += 1;
+        cursor.setDate(cursor.getDate() - 1);
+      } else break;
+    }
+    return count;
+  })();
+
+  const last7 = Array.from({ length: 7 }, (_, index) => {
+    const date = new Date();
+    date.setDate(date.getDate() - (6 - index));
+    const key = date.toISOString().split("T")[0];
+    const done = (history[key] || []).length;
+    return { day: date.toLocaleDateString("en", { weekday: "short" }), score: Math.round((done / HABITS.length) * 100) };
+  });
+
+  const habitStats = HABITS.map((habit) => {
+    let done = 0;
+    for (let i = 0; i < 7; i += 1) {
+      const date = new Date();
+      date.setDate(date.getDate() - i);
+      const key = date.toISOString().split("T")[0];
+      if ((history[key] || []).includes(habit.id)) done += 1;
+    }
+    return { name: habit.short, value: Math.round((done / 7) * 100), color: habit.color };
+  });
 
   const toggleHabit = (id) => {
     const current = history[today] || [];
     const next = current.includes(id) ? current.filter((item) => item !== id) : [...current, id];
     setHistory({ ...history, [today]: next });
+    if (!current.includes(id) && next.length === HABITS.length) {
+      setCelebrating(true);
+      setTimeout(() => setCelebrating(false), 2500);
+    }
   };
 
-  const sendCoach = async (text) => {
-    const cleaned = text.trim();
-    if (!cleaned || sending) return;
-    const nextMessages = [...messages, { id: `${Date.now()}`, role: "user", content: cleaned }];
+  const sendMessage = async (text) => {
+    const userMsg = (text ?? input).trim();
+    if (!userMsg || sending) return;
+    const nextMessages = [...messages, { role: "user", content: userMsg }];
     setMessages(nextMessages);
     setInput("");
     setSending(true);
-    const done = todayHabits.map((id) => HABITS.find((habit) => habit.id === id)?.label).filter(Boolean);
+    const completed = todayHabits.map((id) => HABITS.find((habit) => habit.id === id)?.label).join(", ") || "none yet";
     try {
-      const reply = await ask(
-        `You are Clarity, a calm coach. Write 2 to 4 sentences. Name: ${profile.name || "unknown"}. Done today: ${done.join(", ") || "nothing"}. Score ${score}. Streak ${streak}.`,
-        cleaned
-      );
-      setMessages((current) => [...current, { id: `${Date.now()}-a`, role: "assistant", content: reply || "I lost that reply. Ask once more." }]);
+      if (!API) throw new Error("no api");
+      const res = await fetch(`${API.replace(/\/$/, "")}/api/chat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          system: `You are Clarity, a warm, science-grounded mental clarity coach. Be concise (2-4 sentences). Today the user has completed: ${completed}. Their current streak is ${streak} days. Their score today is ${score}/100.`,
+          messages: nextMessages.slice(-8),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error("chat failed");
+      const reply = data.content?.map((part) => part.text || "").join("\n") || "";
+      setMessages((current) => [...current, { role: "assistant", content: reply || "I'm having trouble connecting right now. Try again in a moment?" }]);
     } catch {
-      setMessages((current) => [
-        ...current,
-        { id: `${Date.now()}-e`, role: "assistant", content: API ? "The coach did not answer. Check the API address and key." : "The coach needs EXPO_PUBLIC_API_URL pointing at your Clarity server. Habits on this phone are still saved." },
-      ]);
+      setMessages((current) => [...current, { role: "assistant", content: "I'm having trouble connecting right now. Try again in a moment?" }]);
     }
     setSending(false);
   };
 
-  const teach = async () => {
-    const topic = studyInput.trim();
-    if (!topic || studyBusy) return;
-    setStudyInput("");
-    setStudyBusy(true);
+  const generateWeeklyInsight = async () => {
+    setSending(true);
     try {
-      const text = await ask(
-        'You are a patient tutor. Return only JSON: {"title":"...","steps":[{"board":"short notes","say":"one sentence"}]}. Use 3 steps.',
-        topic
-      );
-      const next = parseLesson(text) || { title: "Notes", steps: [{ board: text, say: "" }] };
-      setLesson(next);
-      setLessonIndex(0);
+      if (!API) throw new Error("no api");
+      const ranked = [...habitStats].sort((a, b) => b.value - a.value);
+      const res = await fetch(`${API.replace(/\/$/, "")}/api/chat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          system: "You are Clarity, a warm, science-grounded mental clarity coach. Give a 3-4 sentence personalized insight. No bullet points.",
+          messages: [{ role: "user", content: `My last 7 days: ${last7.map((day) => `${day.day}: ${day.score}/100`).join(", ")}. Strongest habit: ${ranked[0].name} (${ranked[0].value}%). Weakest: ${ranked.at(-1).name} (${ranked.at(-1).value}%). Current streak: ${streak} days.` }],
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error("insight failed");
+      const reply = data.content?.map((part) => part.text || "").join("\n") || "Couldn't generate insight right now. Try again later.";
+      setWeeklyInsight({ text: reply, date: today });
     } catch {
-      setLesson({ title: "Offline", steps: [{ board: "Study needs the Clarity server. The timer still works.", say: "" }] });
-      setLessonIndex(0);
+      setWeeklyInsight({ text: "Couldn't generate insight right now. Try again later.", date: today });
     }
-    setStudyBusy(false);
+    setSending(false);
   };
 
-  if (!loaded) {
+  if (!loaded || !fontsLoaded) {
     return (
       <View style={styles.splash}>
-        <Text style={styles.splashWord}>Clarity</Text>
+        <Text style={styles.splashWord}>CLARITY</Text>
       </View>
     );
   }
@@ -291,321 +209,270 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <StatusBar style="light" />
-      <View style={styles.root}>
-        <VideoView
-          player={video}
-          style={profile.onboarded ? styles.videoHeader : styles.videoFull}
-          contentFit="cover"
-          nativeControls={false}
-        />
-        {!profile.onboarded && <View pointerEvents="none" style={styles.scrim} />}
-        {!profile.onboarded ? (
-          <View style={styles.welcome}>
-            <Text style={styles.dots}>{[0, 1, 2].map((index) => (index === step ? "●" : "○")).join("  ")}</Text>
-            {step === 0 && (
-              <>
-                <Text style={styles.welcomeTitle}>A quieter way to take care of your mind.</Text>
-                <Text style={styles.welcomeBody}>Seven habits, one score, and a place to study.</Text>
-              </>
-            )}
-            {step === 1 && (
-              <>
-                <Text style={styles.welcomeTitle}>Four habits keep the day alive.</Text>
-                <Text style={styles.welcomeBody}>A streak counts a finished day, and it waits while today is still open.</Text>
-              </>
-            )}
-            {step === 2 && (
-              <>
-                <Text style={styles.welcomeTitle}>What should Clarity call you?</Text>
-                <Text style={styles.welcomeBody}>This stays on your phone. You can leave it blank.</Text>
-                <TextInput value={nameDraft} onChangeText={setNameDraft} placeholder="Your name" placeholderTextColor="#9a948a" style={styles.input} />
-              </>
-            )}
-            <View style={styles.row}>
-              <Pressable
-                style={styles.primary}
-                onPress={() => (step < 2 ? setStep(step + 1) : setProfile({ name: nameDraft.trim(), onboarded: true }))}
-              >
-                <Text style={styles.primaryText}>{step < 2 ? "Continue" : "Enter"}</Text>
+      <SafeAreaView style={styles.root}>
+        <View style={styles.glowPurple} />
+        <View style={styles.glowBlue} />
+        <ScrollView contentContainerStyle={styles.page}>
+          <View style={styles.header}>
+            <View>
+              <Text style={styles.kicker}>MENTAL CLARITY</Text>
+              <Text style={styles.title}>Clarity</Text>
+            </View>
+            <Pressable style={styles.iconBtn} onPress={() => setShareOpen(true)}>
+              <Ionicons name="share-outline" size={16} color="rgba(255,255,255,0.6)" />
+            </Pressable>
+          </View>
+
+          <View style={styles.hero}>
+            <View style={styles.heroGlow} />
+            <View style={styles.heroTop}>
+              <View>
+                <Text style={styles.kicker}>TODAY'S SCORE</Text>
+                <View style={styles.scoreRow}>
+                  <Text style={styles.score}>{score}</Text>
+                  <Text style={styles.scoreOf}>/100</Text>
+                </View>
+              </View>
+              <View style={styles.streak}>
+                <Ionicons name="flame" size={14} color="#fb923c" />
+                <Text style={styles.streakText}>{streak}</Text>
+              </View>
+            </View>
+            <View style={styles.track}>
+              <LinearGradient colors={["#c084fc", "#f472b6", "#34d399"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={[styles.fill, { width: `${score}%` }]} />
+            </View>
+            <Text style={styles.hint}>{scoreLine(score)}</Text>
+          </View>
+
+          <View style={styles.tabs}>
+            {[{ id: "today", label: "Today" }, { id: "dashboard", label: "Progress" }].map((tab) => (
+              <Pressable key={tab.id} onPress={() => setView(tab.id)} style={[styles.tab, view === tab.id && styles.tabOn]}>
+                <Text style={[styles.tabText, view === tab.id && styles.tabTextOn]}>{tab.label}</Text>
               </Pressable>
-              <Pressable onPress={() => setProfile({ name: nameDraft.trim(), onboarded: true })}>
-                <Text style={styles.ghost}>Skip</Text>
+            ))}
+          </View>
+
+          {view === "today" && HABITS.map((habit) => {
+            const done = todayHabits.includes(habit.id);
+            return (
+              <Pressable key={habit.id} onPress={() => toggleHabit(habit.id)} style={[styles.habit, done ? styles.habitOn : styles.habitOff]}>
+                <View style={[styles.habitIcon, { backgroundColor: done ? habit.color + "40" : "rgba(255,255,255,0.03)" }]}>
+                  <Ionicons name={habit.icon} size={18} color={done ? habit.color : "rgba(255,255,255,0.4)"} />
+                </View>
+                <Text style={[styles.habitLabel, { color: done ? "#fff" : "rgba(255,255,255,0.7)" }]}>{habit.label}</Text>
+                <View style={[styles.check, { backgroundColor: done ? habit.color : "transparent", borderColor: done ? "transparent" : "rgba(255,255,255,0.2)" }]}>
+                  {done && <Ionicons name="checkmark" size={14} color="#000" />}
+                </View>
               </Pressable>
+            );
+          })}
+
+          {view === "dashboard" && (
+            <View style={{ gap: 16 }}>
+              <View style={styles.panel}>
+                <View style={styles.panelHead}>
+                  <View>
+                    <Text style={styles.kicker}>LAST 7 DAYS</Text>
+                    <Text style={styles.panelTitle}>Clarity trend</Text>
+                  </View>
+                  <Ionicons name="trending-up" size={16} color="rgba(255,255,255,0.3)" />
+                </View>
+                <Trend data={last7} />
+              </View>
+              <View style={styles.panel}>
+                <Text style={[styles.kicker, { marginBottom: 14 }]}>HABIT CONSISTENCY</Text>
+                {habitStats.map((habit) => (
+                  <View key={habit.name} style={{ marginBottom: 12 }}>
+                    <View style={styles.rateTop}>
+                      <Text style={styles.rateName}>{habit.name}</Text>
+                      <Text style={styles.rateValue}>{habit.value}%</Text>
+                    </View>
+                    <View style={styles.miniTrack}>
+                      <View style={[styles.miniFill, { width: `${habit.value}%`, backgroundColor: habit.color }]} />
+                    </View>
+                  </View>
+                ))}
+              </View>
+              <View style={styles.insight}>
+                <View style={styles.insightHead}>
+                  <Ionicons name="sparkles" size={14} color="#d8b4fe" />
+                  <Text style={styles.insightKicker}>WEEKLY INSIGHT</Text>
+                </View>
+                {weeklyInsight ? <Text style={styles.insightText}>{weeklyInsight.text}</Text> : (
+                  <Pressable onPress={generateWeeklyInsight} disabled={sending}>
+                    <Text style={styles.insightBtn}>{sending ? "Analyzing your week..." : "Generate my insight  ›"}</Text>
+                  </Pressable>
+                )}
+              </View>
+            </View>
+          )}
+        </ScrollView>
+
+        {celebrating && (
+          <View pointerEvents="none" style={styles.celebrate}>
+            <Text style={{ fontSize: 64 }}>✨</Text>
+          </View>
+        )}
+
+        <Pressable style={styles.fab} onPress={() => setChatOpen(true)}>
+          <LinearGradient colors={["#a855f7", "#ec4899"]} style={styles.fabFill}>
+            <Ionicons name="chatbubble" size={22} color="#fff" />
+          </LinearGradient>
+        </Pressable>
+
+        <Modal visible={chatOpen} animationType="slide" transparent onRequestClose={() => setChatOpen(false)}>
+          <View style={styles.modalBg}>
+            <View style={styles.sheet}>
+              <View style={styles.sheetHead}>
+                <View style={styles.coachRow}>
+                  <LinearGradient colors={["#a855f7", "#ec4899"]} style={styles.coachMark}>
+                    <Ionicons name="sparkles" size={14} color="#fff" />
+                  </LinearGradient>
+                  <View>
+                    <Text style={styles.coachName}>Clarity Coach</Text>
+                    <Text style={styles.coachSub}>Science-grounded, never preachy</Text>
+                  </View>
+                </View>
+                <Pressable onPress={() => setChatOpen(false)} style={styles.iconBtn}>
+                  <Ionicons name="close" size={16} color="rgba(255,255,255,0.6)" />
+                </Pressable>
+              </View>
+              <ScrollView contentContainerStyle={{ padding: 16, gap: 10 }}>
+                {messages.length === 0 && (
+                  <View>
+                    <Text style={styles.emptyChat}>Ask me anything about your mental clarity.</Text>
+                    {PROMPTS.map((prompt) => (
+                      <Pressable key={prompt} onPress={() => sendMessage(prompt)} style={styles.prompt}>
+                        <Text style={styles.promptText}>{prompt}</Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                )}
+                {messages.map((message, index) => (
+                  <View key={`${message.role}-${index}`} style={[styles.bubble, message.role === "user" ? styles.userBubble : styles.botBubble]}>
+                    <Text style={message.role === "user" ? styles.userText : styles.botText}>{message.content}</Text>
+                  </View>
+                ))}
+              </ScrollView>
+              <View style={styles.composer}>
+                <TextInput value={input} onChangeText={setInput} placeholder="Ask your coach..." placeholderTextColor="rgba(255,255,255,0.3)" style={styles.chatInput} onSubmitEditing={() => sendMessage()} />
+                <Pressable onPress={() => sendMessage()} disabled={!input.trim() || sending}>
+                  <LinearGradient colors={["#a855f7", "#ec4899"]} style={[styles.send, (!input.trim() || sending) && { opacity: 0.3 }]}>
+                    <Ionicons name="send" size={15} color="#fff" />
+                  </LinearGradient>
+                </Pressable>
+              </View>
             </View>
           </View>
-        ) : (
-          <SafeAreaView style={styles.sheet} edges={["bottom"]}>
-            <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-              <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-                <Text style={styles.kicker}>{greeting()}</Text>
-                <Text style={styles.headline}>{profile.name || "Your day"}</Text>
-                <Text style={styles.date}>{new Date().toLocaleDateString("en", { weekday: "long", month: "long", day: "numeric" })}</Text>
+        </Modal>
 
-                <View style={styles.playerRow}>
-                  <Pressable style={styles.play} onPress={() => setSoundOn((on) => !on)}>
-                    <Ionicons name={soundOn ? "pause" : "play"} size={18} color="#102017" />
-                  </Pressable>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.trackKicker}>{scene.label}</Text>
-                    <Text style={styles.track}>{scene.track}</Text>
-                  </View>
-                  <Pressable onPress={() => setVolume((value) => (value < 0.4 ? 0.7 : value < 0.9 ? 1 : 0.3))}>
-                    <Text style={styles.ghost}>{Math.round(volume * 100)}%</Text>
-                  </Pressable>
+        <Modal visible={shareOpen} transparent animationType="fade" onRequestClose={() => setShareOpen(false)}>
+          <Pressable style={styles.shareBg} onPress={() => setShareOpen(false)}>
+            <Pressable style={{ width: "100%" }} onPress={() => {}}>
+              <LinearGradient colors={["#9333ea", "#ec4899", "#fb923c"]} style={styles.shareCard}>
+                <Text style={styles.shareKicker}>CLARITY</Text>
+                <Text style={styles.shareScore}>{score}</Text>
+                <Text style={styles.shareLabel}>mental clarity score</Text>
+                <View style={styles.shareStreak}>
+                  <Ionicons name="flame" size={16} color="#fff" />
+                  <Text style={styles.shareStreakText}>{streak} day streak</Text>
                 </View>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-                  {Object.entries(CLIPS).map(([id, clip]) => (
-                    <Pressable key={id} onPress={() => setSceneId(id)} style={[styles.chip, sceneId === id && styles.chipOn]}>
-                      <Text style={[styles.chipText, sceneId === id && styles.chipTextOn]}>{clip.label}</Text>
-                    </Pressable>
-                  ))}
-                </ScrollView>
-                <Text style={styles.blurb}>{scene.blurb}</Text>
-
-                {view === "today" && (
-                  <View>
-                    <View style={styles.scoreRow}>
-                      <ScoreRing score={score} />
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.streak}>{streak} day streak</Text>
-                        <Text style={styles.body}>{encouragement(score)}</Text>
-                        <Text style={styles.fine}>{todayHabits.length} of 7 · 4 keeps the streak · {score} of 100</Text>
-                      </View>
-                    </View>
-                    {HABITS.map((habit) => {
-                      const done = todayHabits.includes(habit.id);
-                      return (
-                        <Pressable key={habit.id} onPress={() => toggleHabit(habit.id)} style={styles.habit}>
-                          <View style={[styles.habitIcon, done && styles.habitIconOn]}>
-                            <Ionicons name={ICONS[habit.id]} size={18} color={done ? "#9dccb0" : "#e6c27a"} />
-                          </View>
-                          <View style={{ flex: 1 }}>
-                            <Text style={styles.habitLabel}>{habit.label}</Text>
-                            <Text style={styles.fine}>{habit.science}</Text>
-                          </View>
-                          <View style={[styles.check, done && styles.checkOn]}>
-                            {done && <Ionicons name="checkmark" size={14} color="#102017" />}
-                          </View>
-                        </Pressable>
-                      );
-                    })}
-                    <Text style={styles.section}>Mood</Text>
-                    <View style={styles.rowWrap}>
-                      {MOODS.map((mood) => (
-                        <Pressable key={mood.value} onPress={() => setMoods({ ...moods, [today]: mood.value })} style={[styles.chip, moods[today] === mood.value && styles.chipOn]}>
-                          <Text style={[styles.chipText, moods[today] === mood.value && styles.chipTextOn]}>{mood.label}</Text>
-                        </Pressable>
-                      ))}
-                    </View>
-                    <Pressable
-                      style={[styles.primary, { marginTop: 18 }]}
-                      onPress={() => Share.share({ message: `${profile.name ? `${profile.name}'s` : "My"} Clarity score is ${score}/100, with a ${streak}-day streak.` })}
-                    >
-                      <Text style={styles.primaryText}>Share score</Text>
-                    </Pressable>
-                  </View>
-                )}
-
-                {view === "studio" && (
-                  <View>
-                    <Text style={styles.section}>Focus</Text>
-                    <Text style={styles.clock}>{formatClock(timerLeft)}</Text>
-                    <Text style={styles.fine}>{focusSessions[today] || 0} finished today</Text>
-                    <View style={styles.rowWrap}>
-                      {TIMER_PRESETS.map((minutes) => (
-                        <Pressable key={minutes} onPress={() => { setPreset(minutes); if (!timerRunning) setTimerLeft(minutes * 60); }} style={[styles.chip, preset === minutes && styles.chipOn]}>
-                          <Text style={[styles.chipText, preset === minutes && styles.chipTextOn]}>{minutes} min</Text>
-                        </Pressable>
-                      ))}
-                    </View>
-                    <View style={styles.row}>
-                      <Pressable style={styles.primary} onPress={() => { if (timerLeft === 0) setTimerLeft(preset * 60); setTimerRunning((running) => !running); }}>
-                        <Text style={styles.primaryText}>{timerRunning ? "Pause" : "Start"}</Text>
-                      </Pressable>
-                      <Pressable onPress={() => { setTimerRunning(false); setTimerLeft(preset * 60); }}>
-                        <Text style={styles.ghost}>Reset</Text>
-                      </Pressable>
-                    </View>
-                    <Text style={styles.section}>Study</Text>
-                    <View style={styles.board}>
-                      <Text style={styles.boardTitle}>{lesson?.title || "What do you want to learn?"}</Text>
-                      <Text style={styles.body}>{lesson?.steps?.[lessonIndex]?.board || "Ask for a topic. Notes show up here, one step at a time."}</Text>
-                      {!!lesson?.steps?.[lessonIndex]?.say && <Text style={styles.fine}>{lesson.steps[lessonIndex].say}</Text>}
-                    </View>
-                    {lesson?.steps?.length > 1 && (
-                      <View style={styles.row}>
-                        <Pressable onPress={() => setLessonIndex((index) => Math.max(0, index - 1))}><Text style={styles.ghost}>Back</Text></Pressable>
-                        <Pressable onPress={() => setLessonIndex((index) => Math.min(lesson.steps.length - 1, index + 1))}><Text style={styles.ghost}>Next</Text></Pressable>
-                      </View>
-                    )}
-                    <View style={styles.composer}>
-                      <TextInput value={studyInput} onChangeText={setStudyInput} placeholder="Teach me how memory works" placeholderTextColor="#9a948a" style={[styles.input, { flex: 1 }]} />
-                      <Pressable style={styles.play} onPress={teach}><Ionicons name="book" size={16} color="#102017" /></Pressable>
-                    </View>
-                  </View>
-                )}
-
-                {view === "insights" && (
-                  <View>
-                    <Text style={styles.section}>Last 7 days</Text>
-                    <View style={styles.week}>
-                      {week.map((day) => (
-                        <View key={day.key} style={styles.barCol}>
-                          <View style={styles.barGrow}>
-                            <View style={[styles.bar, day.key === today && styles.barToday, { height: day.score === 0 ? 2 : `${day.score}%` }]} />
-                          </View>
-                          <Text style={styles.fine}>{day.label}</Text>
-                        </View>
-                      ))}
-                    </View>
-                    <Text style={styles.section}>Consistency</Text>
-                    {rates.map((habit) => (
-                      <View key={habit.id} style={{ marginBottom: 10 }}>
-                        <View style={styles.rateTop}>
-                          <Text style={styles.body}>{habit.label}</Text>
-                          <Text style={styles.fine}>{habit.value}%</Text>
-                        </View>
-                        <View style={styles.track}><View style={[styles.fill, { width: `${habit.value}%` }]} /></View>
-                      </View>
-                    ))}
-                    <Text style={styles.section}>Milestones</Text>
-                    <View style={styles.rowWrap}>
-                      {MILESTONES.map((item) => (
-                        <View key={item} style={[styles.mile, streak >= item && styles.mileOn]}>
-                          <Text style={styles.mileNum}>{item}</Text>
-                          <Text style={styles.fine}>{streak >= item ? "Reached" : "Days"}</Text>
-                        </View>
-                      ))}
-                    </View>
-                    <Text style={styles.fine}>{milestone ? `${milestone - streak} days to the next one.` : "Every milestone is yours."}</Text>
-                    <Text style={styles.section}>Weekly note</Text>
-                    <Text style={styles.body}>{insight?.text || "A short read of your week will land here."}</Text>
-                    <Pressable
-                      style={[styles.primary, { marginTop: 12 }]}
-                      onPress={async () => {
-                        setSending(true);
-                        try {
-                          const text = await ask(
-                            "You are Clarity. Write 3 sentences: one pattern, one win, one suggestion.",
-                            week.map((day) => `${day.label} ${day.score}`).join(", ")
-                          );
-                          setInsight({ text, date: today });
-                        } catch {
-                          setInsight({ text: "The weekly note needs the Clarity server.", date: today });
-                        }
-                        setSending(false);
-                      }}
-                    >
-                      <Text style={styles.primaryText}>{sending ? "Writing…" : "Write my note"}</Text>
-                    </Pressable>
-                  </View>
-                )}
-
-                {view === "coach" && (
-                  <View>
-                    {messages.length === 0 && COACH_PROMPTS.map((prompt) => (
-                      <Pressable key={prompt} onPress={() => sendCoach(prompt)} style={styles.prompt}>
-                        <Text style={styles.body}>{prompt}</Text>
-                      </Pressable>
-                    ))}
-                    {messages.map((message) => (
-                      <View key={message.id} style={[styles.bubble, message.role === "user" ? styles.userBubble : styles.assistantBubble]}>
-                        <Text style={message.role === "user" ? styles.userText : styles.body}>{message.content}</Text>
-                      </View>
-                    ))}
-                    <View style={styles.composer}>
-                      <TextInput value={input} onChangeText={setInput} placeholder="Ask your coach" placeholderTextColor="#9a948a" style={[styles.input, { flex: 1 }]} />
-                      <Pressable style={styles.play} onPress={() => sendCoach(input)}><Ionicons name="send" size={16} color="#102017" /></Pressable>
-                    </View>
-                  </View>
-                )}
-              </ScrollView>
-              <View style={styles.dock}>
-                {TABS.map((tab) => {
-                  const on = view === tab.id;
-                  return (
-                    <Pressable key={tab.id} onPress={() => setView(tab.id)} style={[styles.dockBtn, on && styles.dockOn]}>
-                      <Ionicons name={tab.icon} size={16} color={on ? "#102017" : "#c9c2b6"} />
-                      <Text style={[styles.dockLabel, on && styles.dockLabelOn]}>{tab.label}</Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-            </KeyboardAvoidingView>
-          </SafeAreaView>
-        )}
-      </View>
+              </LinearGradient>
+              <Pressable
+                style={styles.shareBtn}
+                onPress={() => {
+                  Share.share({ message: `My Clarity score today: ${score}/100 🧠 ${streak} day streak 🔥` });
+                  setShareOpen(false);
+                }}
+              >
+                <Text style={styles.shareBtnText}>Share my score</Text>
+              </Pressable>
+              <Pressable onPress={() => setShareOpen(false)}><Text style={styles.close}>Close</Text></Pressable>
+            </Pressable>
+          </Pressable>
+        </Modal>
+      </SafeAreaView>
     </SafeAreaProvider>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: "#0e1210" },
-  splash: { flex: 1, backgroundColor: "#0e1210", alignItems: "center", justifyContent: "center" },
-  splashWord: { color: "#f6f1e7", fontSize: 42, fontFamily: Platform.OS === "ios" ? "Georgia" : "serif" },
-  videoFull: { ...StyleSheet.absoluteFillObject },
-  videoHeader: { position: "absolute", top: 0, left: 0, right: 0, height: 210 },
-  scrim: { position: "absolute", left: 0, right: 0, bottom: 0, height: "58%", backgroundColor: "rgba(14,18,16,0.88)" },
-  welcome: { flex: 1, justifyContent: "flex-end", padding: 24, paddingBottom: 48 },
-  dots: { color: "#e6c27a", marginBottom: 12, letterSpacing: 4 },
-  welcomeTitle: { color: "#f6f1e7", fontSize: 40, lineHeight: 44, fontFamily: Platform.OS === "ios" ? "Georgia" : "serif" },
-  welcomeBody: { color: "#c9c2b6", fontSize: 16, lineHeight: 22, marginTop: 12, marginBottom: 16 },
-  sheet: { flex: 1, marginTop: 210, backgroundColor: "#0e1210" },
-  scroll: { padding: 20, paddingBottom: 28 },
-  kicker: { color: "#9a948a", letterSpacing: 2, fontSize: 12, textTransform: "uppercase" },
-  headline: { color: "#f6f1e7", fontSize: 40, fontFamily: Platform.OS === "ios" ? "Georgia" : "serif", marginTop: 4 },
-  date: { color: "#c9c2b6", marginTop: 4, marginBottom: 12 },
-  playerRow: { flexDirection: "row", alignItems: "center", gap: 12 },
-  play: { width: 42, height: 42, borderRadius: 21, backgroundColor: "#f6f1e7", alignItems: "center", justifyContent: "center" },
-  trackKicker: { color: "#9a948a", fontSize: 11, letterSpacing: 1.5, textTransform: "uppercase" },
-  track: { color: "#f6f1e7", fontSize: 15 },
-  chips: { gap: 8, paddingVertical: 12 },
-  chip: { borderRadius: 999, borderWidth: 1, borderColor: "rgba(246,241,231,0.14)", paddingHorizontal: 12, paddingVertical: 8, backgroundColor: "rgba(14,18,16,0.72)" },
-  chipOn: { backgroundColor: "#e6c27a", borderColor: "#e6c27a" },
-  chipText: { color: "#c9c2b6" },
-  chipTextOn: { color: "#102017", fontWeight: "600" },
-  blurb: { color: "#c9c2b6", marginBottom: 8 },
-  scoreRow: { flexDirection: "row", gap: 14, alignItems: "center", marginVertical: 8 },
-  scoreNum: { color: "#f6f1e7", fontSize: 36, fontFamily: Platform.OS === "ios" ? "Georgia" : "serif" },
-  streak: { color: "#e6c27a", marginBottom: 6 },
-  body: { color: "#f6f1e7", lineHeight: 22 },
-  fine: { color: "#9a948a", marginTop: 4, lineHeight: 18 },
-  section: { color: "#9a948a", letterSpacing: 1.5, fontSize: 12, textTransform: "uppercase", marginTop: 18, marginBottom: 8 },
-  habit: { flexDirection: "row", gap: 12, alignItems: "center", paddingVertical: 12, borderTopWidth: 1, borderTopColor: "rgba(246,241,231,0.12)" },
-  habitIcon: { width: 42, height: 42, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(230,194,122,0.12)" },
-  habitIconOn: { backgroundColor: "rgba(157,204,176,0.16)" },
-  habitLabel: { color: "#f6f1e7", fontSize: 16 },
-  check: { width: 22, height: 22, borderRadius: 11, borderWidth: 1.5, borderColor: "rgba(246,241,231,0.35)", alignItems: "center", justifyContent: "center" },
-  checkOn: { backgroundColor: "#9dccb0", borderColor: "#9dccb0" },
-  row: { flexDirection: "row", alignItems: "center", gap: 16, marginTop: 8 },
-  rowWrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  primary: { backgroundColor: "#e6c27a", borderRadius: 999, paddingHorizontal: 16, paddingVertical: 12 },
-  primaryText: { color: "#102017", fontWeight: "600" },
-  ghost: { color: "#c9c2b6", paddingVertical: 8 },
-  clock: { color: "#f6f1e7", fontSize: 72, fontFamily: Platform.OS === "ios" ? "Georgia" : "serif" },
-  board: { borderWidth: 1, borderColor: "rgba(246,241,231,0.12)", borderRadius: 18, padding: 16, backgroundColor: "#171d1a" },
-  boardTitle: { color: "#f6f1e7", fontSize: 26, fontFamily: Platform.OS === "ios" ? "Georgia" : "serif", marginBottom: 8 },
-  input: { borderWidth: 1, borderColor: "rgba(246,241,231,0.14)", borderRadius: 16, color: "#f6f1e7", paddingHorizontal: 14, paddingVertical: 12, fontSize: 16 },
-  composer: { flexDirection: "row", gap: 8, alignItems: "center", marginTop: 12 },
-  week: { height: 120, flexDirection: "row", alignItems: "flex-end", gap: 6 },
-  barCol: { flex: 1, height: "100%", alignItems: "center" },
-  barGrow: { flex: 1, width: "100%", justifyContent: "flex-end", alignItems: "center" },
-  bar: { width: 14, backgroundColor: "rgba(230,194,122,0.28)", borderRadius: 8 },
-  barToday: { backgroundColor: "#e6c27a" },
-  track: { height: 6, borderRadius: 99, backgroundColor: "rgba(246,241,231,0.08)", overflow: "hidden" },
-  fill: { height: "100%", backgroundColor: "#e6c27a" },
-  rateTop: { flexDirection: "row", justifyContent: "space-between", gap: 8 },
-  mile: { minWidth: 64, borderWidth: 1, borderColor: "rgba(246,241,231,0.12)", borderRadius: 14, padding: 10 },
-  mileOn: { borderColor: "rgba(157,204,176,0.5)", backgroundColor: "rgba(157,204,176,0.08)" },
-  mileNum: { color: "#f6f1e7", fontSize: 22, fontFamily: Platform.OS === "ios" ? "Georgia" : "serif" },
-  prompt: { borderWidth: 1, borderColor: "rgba(246,241,231,0.12)", borderRadius: 14, padding: 12, marginBottom: 8 },
-  bubble: { maxWidth: "88%", borderRadius: 16, padding: 12, marginBottom: 8 },
-  userBubble: { alignSelf: "flex-end", backgroundColor: "#f6f1e7" },
-  assistantBubble: { alignSelf: "flex-start", backgroundColor: "#171d1a", borderWidth: 1, borderColor: "rgba(246,241,231,0.12)" },
-  userText: { color: "#102017", lineHeight: 22 },
-  dock: { flexDirection: "row", margin: 10, padding: 6, borderRadius: 22, backgroundColor: "#171d1a", borderWidth: 1, borderColor: "rgba(246,241,231,0.12)" },
-  dockBtn: { flex: 1, alignItems: "center", paddingVertical: 8, borderRadius: 16, gap: 2 },
-  dockOn: { backgroundColor: "#e6c27a" },
-  dockLabel: { color: "#c9c2b6", fontSize: 11 },
-  dockLabelOn: { color: "#102017", fontWeight: "600" },
+  root: { flex: 1, backgroundColor: "#0a0a0f" },
+  splash: { flex: 1, backgroundColor: "#0a0a0f", alignItems: "center", justifyContent: "center" },
+  splashWord: { color: "rgba(255,255,255,0.4)", letterSpacing: 6, fontSize: 13 },
+  glowPurple: { position: "absolute", top: -80, left: 40, width: 280, height: 280, borderRadius: 140, backgroundColor: "rgba(168,85,247,0.16)" },
+  glowBlue: { position: "absolute", bottom: 40, right: -20, width: 240, height: 240, borderRadius: 120, backgroundColor: "rgba(59,130,246,0.14)" },
+  page: { paddingHorizontal: 24, paddingTop: 16, paddingBottom: 120 },
+  header: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 28 },
+  kicker: { color: "rgba(255,255,255,0.4)", fontSize: 10, letterSpacing: 3, fontFamily: "Inter_300Light" },
+  title: { color: "#fff", fontSize: 28, marginTop: 4, fontFamily: "Fraunces_300Light" },
+  iconBtn: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: "rgba(255,255,255,0.1)", alignItems: "center", justifyContent: "center" },
+  hero: { borderRadius: 28, borderWidth: 1, borderColor: "rgba(255,255,255,0.1)", backgroundColor: "rgba(255,255,255,0.04)", padding: 28, marginBottom: 22, overflow: "hidden" },
+  heroGlow: { position: "absolute", top: -70, right: -70, width: 180, height: 180, borderRadius: 90, backgroundColor: "rgba(168,85,247,0.22)" },
+  heroTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 22 },
+  scoreRow: { flexDirection: "row", alignItems: "flex-end" },
+  score: { color: "#fff", fontSize: 72, lineHeight: 76, fontFamily: "Fraunces_300Light" },
+  scoreOf: { color: "rgba(255,255,255,0.3)", fontSize: 20, marginBottom: 10, fontFamily: "Inter_300Light" },
+  streak: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: "rgba(249,115,22,0.1)", borderWidth: 1, borderColor: "rgba(249,115,22,0.2)", borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
+  streakText: { color: "#fdba74", fontFamily: "Inter_500Medium" },
+  track: { height: 4, borderRadius: 99, backgroundColor: "rgba(255,255,255,0.05)", overflow: "hidden" },
+  fill: { height: "100%" },
+  hint: { color: "rgba(255,255,255,0.4)", fontSize: 12, marginTop: 12, fontFamily: "Inter_300Light" },
+  tabs: { flexDirection: "row", padding: 4, borderRadius: 999, backgroundColor: "rgba(255,255,255,0.05)", borderWidth: 1, borderColor: "rgba(255,255,255,0.05)", marginBottom: 14 },
+  tab: { flex: 1, paddingVertical: 8, borderRadius: 999, alignItems: "center" },
+  tabOn: { backgroundColor: "#fff" },
+  tabText: { color: "rgba(255,255,255,0.5)", fontSize: 12, letterSpacing: 0.4, fontFamily: "Inter_400Regular" },
+  tabTextOn: { color: "#000", fontFamily: "Inter_500Medium" },
+  habit: { borderRadius: 18, borderWidth: 1, padding: 16, flexDirection: "row", alignItems: "center", gap: 14, marginBottom: 8 },
+  habitOn: { backgroundColor: "rgba(255,255,255,0.06)", borderColor: "rgba(255,255,255,0.2)" },
+  habitOff: { backgroundColor: "rgba(255,255,255,0.02)", borderColor: "rgba(255,255,255,0.05)" },
+  habitIcon: { width: 40, height: 40, borderRadius: 12, alignItems: "center", justifyContent: "center" },
+  habitLabel: { flex: 1, fontSize: 14, fontFamily: "Inter_400Regular" },
+  check: { width: 24, height: 24, borderRadius: 12, borderWidth: 2, alignItems: "center", justifyContent: "center" },
+  panel: { borderRadius: 18, backgroundColor: "rgba(255,255,255,0.03)", borderWidth: 1, borderColor: "rgba(255,255,255,0.05)", padding: 18 },
+  panelHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 8 },
+  panelTitle: { color: "#fff", fontSize: 20, marginTop: 4, fontFamily: "Fraunces_300Light" },
+  trendDays: { flexDirection: "row", justifyContent: "space-between" },
+  trendDay: { color: "rgba(255,255,255,0.3)", fontSize: 10, fontFamily: "Inter_400Regular" },
+  rateTop: { flexDirection: "row", justifyContent: "space-between", marginBottom: 6 },
+  rateName: { color: "rgba(255,255,255,0.7)", fontSize: 12, fontFamily: "Inter_400Regular" },
+  rateValue: { color: "rgba(255,255,255,0.4)", fontSize: 12, fontFamily: "Inter_400Regular" },
+  miniTrack: { height: 6, borderRadius: 99, backgroundColor: "rgba(255,255,255,0.05)", overflow: "hidden" },
+  miniFill: { height: "100%", borderRadius: 99 },
+  insight: { borderRadius: 18, padding: 18, backgroundColor: "rgba(168,85,247,0.12)", borderWidth: 1, borderColor: "rgba(168,85,247,0.28)" },
+  insightHead: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 10 },
+  insightKicker: { color: "rgba(233,213,255,0.8)", fontSize: 10, letterSpacing: 2, fontFamily: "Inter_400Regular" },
+  insightText: { color: "rgba(255,255,255,0.8)", fontSize: 14, lineHeight: 22, fontFamily: "Inter_300Light" },
+  insightBtn: { color: "#e9d5ff", fontSize: 14, fontFamily: "Inter_400Regular" },
+  celebrate: { ...StyleSheet.absoluteFillObject, alignItems: "center", justifyContent: "center" },
+  fab: { position: "absolute", right: 24, bottom: 28, width: 56, height: 56, borderRadius: 28, overflow: "hidden" },
+  fabFill: { flex: 1, alignItems: "center", justifyContent: "center" },
+  modalBg: { flex: 1, backgroundColor: "rgba(0,0,0,0.6)", justifyContent: "flex-end" },
+  sheet: { height: "85%", backgroundColor: "#111118", borderTopLeftRadius: 28, borderTopRightRadius: 28, borderWidth: 1, borderColor: "rgba(255,255,255,0.1)" },
+  sheetHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", padding: 16, borderBottomWidth: 1, borderBottomColor: "rgba(255,255,255,0.05)" },
+  coachRow: { flexDirection: "row", alignItems: "center", gap: 10 },
+  coachMark: { width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center" },
+  coachName: { color: "#fff", fontSize: 14, fontFamily: "Inter_500Medium" },
+  coachSub: { color: "rgba(255,255,255,0.4)", fontSize: 10, fontFamily: "Inter_400Regular" },
+  emptyChat: { color: "rgba(255,255,255,0.5)", textAlign: "center", marginVertical: 16, fontFamily: "Inter_400Regular" },
+  prompt: { backgroundColor: "rgba(255,255,255,0.05)", borderWidth: 1, borderColor: "rgba(255,255,255,0.05)", borderRadius: 14, padding: 12, marginBottom: 8 },
+  promptText: { color: "rgba(255,255,255,0.7)", fontSize: 12, fontFamily: "Inter_400Regular" },
+  bubble: { maxWidth: "85%", borderRadius: 18, paddingHorizontal: 14, paddingVertical: 10 },
+  userBubble: { alignSelf: "flex-end", backgroundColor: "#fff" },
+  botBubble: { alignSelf: "flex-start", backgroundColor: "rgba(255,255,255,0.05)", borderWidth: 1, borderColor: "rgba(255,255,255,0.05)" },
+  userText: { color: "#000", fontSize: 14, lineHeight: 20, fontFamily: "Inter_400Regular" },
+  botText: { color: "rgba(255,255,255,0.9)", fontSize: 14, lineHeight: 20, fontFamily: "Inter_400Regular" },
+  composer: { flexDirection: "row", gap: 8, padding: 16, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.05)" },
+  chatInput: { flex: 1, backgroundColor: "rgba(255,255,255,0.05)", borderWidth: 1, borderColor: "rgba(255,255,255,0.1)", borderRadius: 999, paddingHorizontal: 16, paddingVertical: 10, color: "#fff", fontFamily: "Inter_400Regular" },
+  send: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
+  shareBg: { flex: 1, backgroundColor: "rgba(0,0,0,0.7)", justifyContent: "center", padding: 24 },
+  shareCard: { borderRadius: 28, padding: 32, alignItems: "center" },
+  shareKicker: { color: "rgba(255,255,255,0.8)", letterSpacing: 3, fontSize: 10, fontFamily: "Inter_400Regular" },
+  shareScore: { color: "#fff", fontSize: 84, lineHeight: 90, fontFamily: "Fraunces_300Light" },
+  shareLabel: { color: "rgba(255,255,255,0.8)", marginBottom: 18, fontFamily: "Inter_400Regular" },
+  shareStreak: { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: "rgba(0,0,0,0.2)", borderRadius: 999, paddingHorizontal: 16, paddingVertical: 8 },
+  shareStreakText: { color: "#fff", fontFamily: "Inter_500Medium" },
+  shareBtn: { marginTop: 16, backgroundColor: "#fff", borderRadius: 999, paddingVertical: 14, alignItems: "center" },
+  shareBtnText: { color: "#000", fontFamily: "Inter_500Medium" },
+  close: { color: "rgba(255,255,255,0.6)", textAlign: "center", paddingVertical: 14, fontFamily: "Inter_400Regular" },
 });
