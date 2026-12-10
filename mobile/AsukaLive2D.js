@@ -29,13 +29,13 @@ const live2dHtml = `<!DOCTYPE html>
   })();
 </script></body></html>`;
 
-const AsukaLive2D = forwardRef(function AsukaLive2D(_props, ref) {
+const AsukaLive2D = forwardRef(function AsukaLive2D({ style }, ref) {
   const webRef = useRef(null);
   useImperativeHandle(ref, () => ({
     speak() {},
   }));
   return (
-    <View style={styles.wrap} pointerEvents="none">
+    <View style={[styles.wrap, style]} pointerEvents="none">
       <WebView
         ref={webRef}
         originWhitelist={["*"]}
