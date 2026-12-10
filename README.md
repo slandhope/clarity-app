@@ -17,7 +17,13 @@ Scan the QR code with Expo Go on Android, or with the Camera app on iPhone. The 
 The phone app opens the way it did before: welcome slides, then the lake wallpaper, Talk / Room / Care / Shop, and the glass tabs Home, Coach, Study, Stats, and Premium. The coach needs the API on a URL the phone can reach:
 
 ```bash
-GROQ_API_KEY=your-key npm start
+npm start
+```
+
+Put the coach key in `.env` in this folder. That file stays on your computer and is not committed:
+
+```bash
+GROQ_API_KEY=your-key
 ```
 
 In `mobile/.env`:

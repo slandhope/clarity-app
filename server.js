@@ -1,11 +1,31 @@
 import express from "express";
 import pkg from "pg";
 import path from "path";
+import { existsSync, readFileSync } from "fs";
 import { fileURLToPath } from "url";
 import cron from "node-cron";
 import { Expo } from "expo-server-sdk";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+function loadEnv() {
+  const file = path.join(__dirname, ".env");
+  if (!existsSync(file)) return;
+  for (const line of readFileSync(file, "utf8").split("\n")) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("#")) continue;
+    const splitAt = trimmed.indexOf("=");
+    if (splitAt < 1) continue;
+    const key = trimmed.slice(0, splitAt).trim();
+    let value = trimmed.slice(splitAt + 1).trim();
+    if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) {
+      value = value.slice(1, -1);
+    }
+    if (process.env[key] == null || process.env[key] === "") process.env[key] = value;
+  }
+}
+
+loadEnv();
 const { Pool } = pkg;
 
 const app = express();
