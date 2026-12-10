@@ -11,11 +11,9 @@ const HTML = `
   html,body{height:100%;font-family:-apple-system,system-ui,sans-serif;background:linear-gradient(160deg,#141417,#0a0a0c);color:var(--text);overflow:hidden;}
   #stage{position:absolute;inset:0;}
   #progress{position:absolute;top:0;left:0;height:3px;width:0;background:var(--accent);transition:width .35s;z-index:5;}
-  #board{position:absolute;top:5%;left:4%;right:34%;height:60%;background:#14342b;border:8px solid #6b4b2f;border-radius:8px;box-shadow:inset 0 0 40px rgba(0,0,0,.5);padding:18px 22px;overflow-y:auto;}
+  #board{position:absolute;top:5%;left:4%;right:4%;height:60%;background:#14342b;border:8px solid #6b4b2f;border-radius:8px;box-shadow:inset 0 0 40px rgba(0,0,0,.5);padding:18px 22px;overflow-y:auto;}
   #board-title{color:#9fe;font-size:12px;letter-spacing:2px;text-transform:uppercase;opacity:.7;margin-bottom:10px;font-family:'Courier New',monospace;}
   #board-content{color:#eafff5;font-size:17px;line-height:1.7;font-family:'Courier New',monospace;white-space:pre-wrap;}
-  #canvasWrap{position:absolute;bottom:0;right:1%;width:33%;height:74%;pointer-events:none;}
-  #c{width:100%;height:100%;display:block;}
   #dialogue{position:absolute;left:0;right:0;bottom:0;min-height:26%;background:rgba(10,13,20,.94);border-top:1px solid var(--border);padding:16px 20px;}
   #speaker{display:inline-block;background:var(--accent);color:#001;font-weight:700;font-size:12px;padding:3px 14px;border-radius:12px;margin-bottom:8px;}
   #line{font-size:16px;line-height:1.5;color:var(--text);min-height:40px;}
@@ -30,10 +28,9 @@ const HTML = `
 <body>
 <div id="stage">
   <div id="progress"></div><div id="spin"></div>
-  <div id="board"><div id="board-title">STUDY WITH ASUKA</div><div id="board-content">Type a topic below and I'll teach it on the board, step by step. You can also: tutor mode on  ·  grade this: …  ·  give me 5 practice questions on …</div></div>
-  <div id="canvasWrap"><canvas id="c"></canvas></div>
+  <div id="board"><div id="board-title">STUDY</div><div id="board-content">Type a topic below and I'll teach it on the board, step by step. You can also: tutor mode on  ·  grade this: …  ·  give me 5 practice questions on …</div></div>
   <div id="dialogue">
-    <div id="speaker">Asuka</div>
+    <div id="speaker">Clarity</div>
     <div id="line">Ready when you are~ what are we learning today?</div>
     <div id="row">
       <input id="ask" placeholder="teach me…  /  grade this:  /  give me N practice questions on…">
@@ -54,32 +51,6 @@ const HTML = `
   $('send').onclick=ask;
   $('ask').addEventListener('keydown',function(e){if(e.key==='Enter')ask();});
   $('next').onclick=function(){RN({type:'next'});};
-
-  window.__mouth=0;
-  function load(src){return new Promise(function(res,rej){var s=document.createElement('script');s.src=src;s.onload=res;s.onerror=function(){rej(new Error('load '+src));};document.head.appendChild(s);});}
-  (async function(){
-    try{
-      await load("https://cubism.live2d.com/sdk-web/cubismcore/live2dcubismcore.min.js");
-      await load("https://cdn.jsdelivr.net/npm/pixi.js@6.5.10/dist/browser/pixi.min.js");
-      await load("https://cdn.jsdelivr.net/npm/pixi-live2d-display@0.4.0/dist/cubism4.min.js");
-      var wrap=$('canvasWrap');
-      var app=new PIXI.Application({view:$('c'),autoStart:true,resizeTo:wrap,backgroundAlpha:0,antialias:true});
-      var model=await PIXI.live2d.Live2DModel.from("https://cdn.jsdelivr.net/gh/slandhope/asuka-model@main/asuka/huohuo.model3.json");
-      app.stage.addChild(model);
-      var bH=model.height;
-      var fit=function(){var s=wrap.clientHeight/bH;model.scale.set(s);model.x=(wrap.clientWidth-model.width)/2;model.y=0;};
-      fit();window.addEventListener('resize',fit);
-      PIXI.Ticker.shared.add(function(){try{model.internalModel.coreModel.setParameterValueById('ParamMouthOpenY',window.__mouth||0);}catch(e){}},null,PIXI.UPDATE_PRIORITY.LOW);
-    }catch(e){ RN({type:'log',msg:'ERR '+e.message}); }
-  })();
-  window.__speak=function(dataUrl){
-    try{
-      var AC=window.AudioContext||window.webkitAudioContext;window.__ctx=window.__ctx||new AC();var ctx=window.__ctx;if(ctx.resume)ctx.resume();
-      var audio=new Audio();audio.src=dataUrl;var src=ctx.createMediaElementSource(audio);var an=ctx.createAnalyser();an.fftSize=256;src.connect(an);an.connect(ctx.destination);var d=new Uint8Array(an.frequencyBinCount);
-      audio.onplay=function(){(function loop(){if(audio.paused||audio.ended){window.__mouth=0;return;}an.getByteFrequencyData(d);var s=0;for(var i=0;i<d.length;i++)s+=d[i];window.__mouth=Math.max(0,Math.min(1,(s/d.length)/70));requestAnimationFrame(loop);})();};
-      audio.onended=function(){window.__mouth=0;};var pr=audio.play();if(pr&&pr.catch)pr.catch(function(e){RN({type:'log',msg:'PLAY_BLOCKED '+e.message});});
-    }catch(e){RN({type:'log',msg:'SPEAK_ERR '+e.message});}
-  };
 </script>
 </body></html>
 `

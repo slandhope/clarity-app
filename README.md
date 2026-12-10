@@ -14,7 +14,7 @@ npx expo start
 
 Scan the QR code with Expo Go on Android, or with the Camera app on iPhone. The phone and computer need to be on the same Wi-Fi. If they are not, use `npx expo start --tunnel`.
 
-The phone app opens the way it did before: welcome slides, then the lake wallpaper with the companion, Talk / Room / Care / Shop, and the glass tabs Home, Coach, Study, Stats, and Premium. The companion needs a network connection, and the coach needs the API on a URL the phone can reach:
+The phone app opens the way it did before: welcome slides, then the lake wallpaper, Talk / Room / Care / Shop, and the glass tabs Home, Coach, Study, Stats, and Premium. The coach needs the API on a URL the phone can reach:
 
 ```bash
 GROQ_API_KEY=your-key npm start

@@ -14,7 +14,6 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import AsukaLive2D from "../AsukaLive2D";
 
 const API = process.env.EXPO_PUBLIC_API_URL || "";
 const localWallpaper = require("../assets/wallpaper.png");
@@ -59,7 +58,7 @@ export default function WaifuStage({ onSettingsPress, wallpaperSource }) {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            system: "You are Asuka, Clarity's companion. One or two warm sentences. Never preachy.",
+            system: "You are Clarity. One or two warm sentences. Never preachy.",
             messages: [...history, { role: "user", content: msg }].slice(-8),
           }),
         });
@@ -91,7 +90,6 @@ export default function WaifuStage({ onSettingsPress, wallpaperSource }) {
     <View style={{ flex: 1, backgroundColor: "#0a0a1a" }}>
       <Image source={wallpaperSource || localWallpaper} style={StyleSheet.absoluteFillObject} resizeMode="cover" />
       <View style={[StyleSheet.absoluteFillObject, { backgroundColor: tint }]} pointerEvents="none" />
-      <AsukaLive2D style={StyleSheet.absoluteFillObject} />
 
       <SafeAreaView style={{ flex: 1 }} edges={["top"]} pointerEvents="box-none">
         <View style={{ alignItems: "flex-end", paddingHorizontal: 16, paddingTop: 8 }}>
@@ -143,7 +141,7 @@ export default function WaifuStage({ onSettingsPress, wallpaperSource }) {
               <TouchableOpacity onPress={() => setPanel(null)}><Feather name="x" size={22} color="#aaa" /></TouchableOpacity>
             </View>
             {panel === "talk" && (
-              <Text style={styles.sheetText}>Push-to-talk — hold to speak, she replies in her voice. This needs the mic module and a quick rebuild, so it's the next drop. For now, type to her below.</Text>
+              <Text style={styles.sheetText}>Type in the bar below. Replies show in the bubble.</Text>
             )}
             {panel === "room" && (
               <View style={styles.sceneRow}>
