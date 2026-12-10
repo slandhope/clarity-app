@@ -22,8 +22,7 @@ import {
 } from "react-native";
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Defs, LinearGradient as SvgGradient, Path, Stop } from "react-native-svg";
-import StudyScreen from "./src/StudyScreen";
-import WaifuStage from "./src/WaifuStage";
+import HomeScreen from "./src/HomeScreen";
 
 const localWallpaper = require("./assets/wallpaper.png");
 const API = process.env.EXPO_PUBLIC_API_URL || "";
@@ -32,7 +31,6 @@ const { width } = Dimensions.get("window");
 const TABS = [
   { name: "Home", icon: "home" },
   { name: "Coach", icon: "message-circle" },
-  { name: "Study", icon: "book-open" },
   { name: "Stats", icon: "bar-chart-2" },
   { name: "Premium", icon: "star" },
 ];
@@ -204,11 +202,8 @@ export default function App() {
       <View style={styles.root}>
         {wallpaper.source ? <Image source={wallpaper.source} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
         <View style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(0,0,0,0.4)" }]} pointerEvents="none" />
-        {tab === "Home" && !settings && (
-          <WaifuStage wallpaperSource={wallpaper.source} onSettingsPress={() => setSettings(true)} />
-        )}
+        {tab === "Home" && !settings && <HomeScreen onSettingsPress={() => setSettings(true)} />}
         {tab === "Coach" && !settings && <CoachScreen name={name} history={history} />}
-        {tab === "Study" && !settings && <StudyScreen />}
         {tab === "Stats" && !settings && <StatsScreen history={history} />}
         {tab === "Premium" && !settings && <PremiumScreen />}
         {settings && (
@@ -235,8 +230,8 @@ export default function App() {
                   return (
                     <TouchableOpacity key={item.name} style={styles.ftab} activeOpacity={1} onPress={() => setTab(item.name)}>
                       {focused && <View style={styles.activeBlob} />}
-                      <Feather name={item.icon} size={20} color={focused ? "#fff" : "rgba(0,0,0,0.55)"} />
-                      <Text style={[styles.ftabLabel, { color: focused ? "#fff" : "rgba(0,0,0,0.5)", fontWeight: focused ? "600" : "400" }]}>{item.name}</Text>
+                      <Feather name={item.icon} size={20} color={focused ? "#fff" : "rgba(255,255,255,0.45)"} />
+                      <Text style={[styles.ftabLabel, { color: focused ? "#fff" : "rgba(255,255,255,0.45)", fontWeight: focused ? "600" : "400" }]}>{item.name}</Text>
                     </TouchableOpacity>
                   );
                 })}
@@ -594,10 +589,10 @@ function SettingsScreen({ name, wallpaperId, onBack, onName, onWallpaper }) {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: "#0a0a1a" },
   tabContainer: { position: "absolute", bottom: 30, left: "5%", right: "5%" },
-  tabWrap: { width: "100%", borderRadius: 50, overflow: "hidden", backgroundColor: "rgba(255,255,255,0.55)" },
+  tabWrap: { width: "100%", borderRadius: 50, overflow: "hidden", backgroundColor: "rgba(22,18,36,0.72)", borderWidth: 1, borderColor: "rgba(255,255,255,0.12)" },
   tabInner: { flexDirection: "row", paddingVertical: 5, paddingHorizontal: 4 },
   ftab: { flex: 1, alignItems: "center", paddingVertical: 7, borderRadius: 40, gap: 2, position: "relative" },
-  activeBlob: { position: "absolute", top: 0, left: 4, right: 4, bottom: 0, borderRadius: 40, backgroundColor: "rgba(255,255,255,0.25)", borderWidth: 0.5, borderColor: "rgba(255,255,255,0.6)" },
+  activeBlob: { position: "absolute", top: 0, left: 4, right: 4, bottom: 0, borderRadius: 40, backgroundColor: "rgba(255,255,255,0.16)", borderWidth: 0.5, borderColor: "rgba(255,255,255,0.28)" },
   ftabLabel: { fontSize: 10, letterSpacing: 0.2, zIndex: 1 },
   onboard: { flex: 1, backgroundColor: "#0a0a0f" },
   slide: { flex: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 32, paddingBottom: 120 },
