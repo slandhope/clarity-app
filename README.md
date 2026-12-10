@@ -1,47 +1,59 @@
-# Clarity — Mental Clarity Coach
+# Clarity
 
-A beautiful, habit-forming mental clarity app with an AI coach powered by Claude.
+A mental clarity coach: today's score, seven habits, progress, and a chat coach.
 
-## Deploy to Railway
+## Expo Go
 
-1. **Push this folder to a GitHub repo:**
-   ```bash
-   git init
-   git add .
-   git commit -m "Initial Clarity app"
-   git branch -M main
-   git remote add origin https://github.com/YOUR_USERNAME/clarity.git
-   git push -u origin main
-   ```
+The website does not open in Expo Go. The phone app is in `mobile/` and uses Expo SDK 58, which matches Expo Go from the App Store and Play Store.
 
-2. **Create a Railway project:**
-   - Go to https://railway.app/new
-   - Click **Deploy from GitHub repo**
-   - Select your `clarity` repo
-   - Railway auto-detects Node.js and runs `npm install && npm run build`, then `npm start`
+```bash
+cd mobile
+npm install
+npx expo start
+```
 
-3. **Add your Anthropic API key:**
-   - In your Railway project → **Variables** tab
-   - Add: `ANTHROPIC_API_KEY` = `sk-ant-...` (get one at https://console.anthropic.com)
+Scan the QR code with Expo Go on Android, or with the Camera app on iPhone. The phone and computer need to be on the same Wi-Fi. If they are not, use `npx expo start --tunnel`.
 
-4. **Generate a public domain:**
-   - Project → **Settings** → **Networking** → **Generate Domain**
-   - Your app is live at `https://clarity-production-xxxx.up.railway.app`
+The phone app opens the way it did before: welcome slides, then the lake wallpaper, Talk / Room / Care / Shop, and the glass tabs Home, Coach, Study, Stats, and Premium. The coach needs the API on a URL the phone can reach:
 
-## Local dev
+```bash
+npm start
+```
+
+Put the coach key in `.env` in this folder. That file stays on your computer and is not committed:
+
+```bash
+GROQ_API_KEY=your-key
+```
+
+In `mobile/.env`:
+
+```bash
+EXPO_PUBLIC_API_URL=http://YOUR_COMPUTER_LAN_IP:3000
+```
+
+Restart Expo after changing that file. `localhost` points at the phone, not your computer.
+
+## Local
 
 ```bash
 npm install
-npm run dev          # vite dev server on :5173
-# or full build + server:
-npm run build && ANTHROPIC_API_KEY=sk-ant-... npm start
+npm test
+npm run dev
 ```
 
-## Stack
+The dev server runs at http://localhost:5173 and proxies `/api` to the Express server on port 3000.
 
-- React 18 + Vite
-- Tailwind CSS
-- Recharts (dashboard)
-- Lucide (icons)
-- Express (static + /api/chat proxy to Anthropic)
-- localStorage for persistence
+```bash
+npm run build
+npm start
+```
+
+## Environment
+
+- `GROQ_API_KEY` — coach, weekly notes, and study lessons
+- `DATABASE_URL` — optional sync and scheduled morning, evening, and weekly agents
+- `DATABASE_SSL=disable` — local Postgres without SSL
+- `PORT` — server port, default 3000
+
+Habits, mood, and lessons stay in the browser when the database is not configured.

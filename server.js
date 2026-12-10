@@ -1,11 +1,31 @@
 import express from "express";
 import pkg from "pg";
 import path from "path";
+import { existsSync, readFileSync } from "fs";
 import { fileURLToPath } from "url";
 import cron from "node-cron";
 import { Expo } from "expo-server-sdk";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+function loadEnv() {
+  const file = path.join(__dirname, ".env");
+  if (!existsSync(file)) return;
+  for (const line of readFileSync(file, "utf8").split("\n")) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("#")) continue;
+    const splitAt = trimmed.indexOf("=");
+    if (splitAt < 1) continue;
+    const key = trimmed.slice(0, splitAt).trim();
+    let value = trimmed.slice(splitAt + 1).trim();
+    if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) {
+      value = value.slice(1, -1);
+    }
+    if (process.env[key] == null || process.env[key] === "") process.env[key] = value;
+  }
+}
+
+loadEnv();
 const { Pool } = pkg;
 
 const app = express();
@@ -16,10 +36,18 @@ app.use(express.json({ limit: "1mb" }));
 app.use('/audio', express.static(path.join(__dirname, 'public/audio')))
 app.use('/video', express.static(path.join(__dirname, 'public/video')))
 
-const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-  ssl: { rejectUnauthorized: false }
-});
+const pool = process.env.DATABASE_URL
+  ? new Pool({
+      connectionString: process.env.DATABASE_URL,
+      ssl: process.env.DATABASE_SSL === "disable" ? false : { rejectUnauthorized: false },
+    })
+  : null;
+
+function requireDb(res) {
+  if (pool) return true;
+  res.status(503).json({ error: "DATABASE_URL is not configured" });
+  return false;
+}
 
 // ─── DB INIT ──────────────────────────────────────────────
 async function initDB() {
@@ -51,7 +79,8 @@ async function initDB() {
   }
 }
 
-initDB()
+if (pool) initDB();
+else console.log("DATABASE_URL not set — habits stay on the device, chat still works");
 
 // ─── GROQ HELPER ──────────────────────────────────────────
 async function callGroq(systemPrompt, userMessage, maxTokens = 1000) {
@@ -85,7 +114,7 @@ async function sendPushNotification(pushToken, title, body, data = {}) {
       body,
       data,
     }])
-    console.log('Push sent to:', pushToken)
+    console.log("Push sent");
   } catch(e) {
     console.error('Push error:', e.message)
   }
@@ -298,7 +327,7 @@ async function runEveningAgent(userId) {
 
 // ─── CRON JOBS ────────────────────────────────────────────
 // Morning agent - 7am every day
-cron.schedule('0 7 * * *', async () => {
+if (pool) cron.schedule('0 7 * * *', async () => {
   console.log('Running morning agent...')
   const users = await pool.query('SELECT user_id FROM user_data')
   for(const user of users.rows) {
@@ -307,7 +336,7 @@ cron.schedule('0 7 * * *', async () => {
 })
 
 // Evening check-in - 8pm every day
-cron.schedule('0 20 * * *', async () => {
+if (pool) cron.schedule('0 20 * * *', async () => {
   console.log('Running evening agent...')
   const users = await pool.query('SELECT user_id FROM user_data')
   for(const user of users.rows) {
@@ -316,7 +345,7 @@ cron.schedule('0 20 * * *', async () => {
 })
 
 // Weekly report - Sunday 9am
-cron.schedule('0 9 * * 0', async () => {
+if (pool) cron.schedule('0 9 * * 0', async () => {
   console.log('Running weekly agent...')
   const users = await pool.query('SELECT user_id FROM user_data')
   for(const user of users.rows) {
@@ -329,6 +358,7 @@ cron.schedule('0 9 * * 0', async () => {
 // sync user data + steps + sleep + push token
 app.post("/api/sync", async (req, res) => {
   try {
+    if (!requireDb(res)) return;
     const { userId, name, history, seenMilestones, steps, sleepHours, pushToken } = req.body
     if(!userId) return res.status(400).json({ error: 'userId required' })
 
@@ -365,6 +395,7 @@ app.post("/api/sync", async (req, res) => {
 // load user data
 app.get("/api/sync/:userId", async (req, res) => {
   try {
+    if (!requireDb(res)) return;
     const { userId } = req.params
     const userResult = await pool.query('SELECT * FROM users WHERE id = $1', [userId])
     const dataResult = await pool.query('SELECT * FROM user_data WHERE user_id = $1', [userId])
@@ -387,6 +418,7 @@ app.get("/api/sync/:userId", async (req, res) => {
 // get AI goals for today
 app.get("/api/goals/:userId", async (req, res) => {
   try {
+    if (!requireDb(res)) return;
     const { userId } = req.params
     const result = await pool.query(
       'SELECT ai_goals, ai_goals_date, ai_new_habit, weekly_report FROM user_data WHERE user_id = $1',
@@ -417,11 +449,12 @@ app.post("/api/chat", async (req, res) => {
     }
 
     const { system, messages, userId } = req.body
+    const incoming = Array.isArray(messages) ? messages : []
 
-    let enrichedSystem = system
+    let enrichedSystem = system || "You are Clarity, a calm mental-clarity coach."
 
     // if userId provided, enrich with DB data
-    if(userId) {
+    if(userId && pool) {
       const result = await pool.query('SELECT * FROM user_data WHERE user_id = $1', [userId])
       if(result.rows.length > 0) {
         const userData = result.rows[0]
@@ -454,7 +487,7 @@ LIVE DATA FROM SERVER:
         max_tokens: 1000,
         messages: [
           { role: "system", content: enrichedSystem },
-          ...messages
+          ...incoming
         ],
       }),
     })
@@ -471,6 +504,7 @@ LIVE DATA FROM SERVER:
 // get weekly report
 app.get("/api/report/:userId", async (req, res) => {
   try {
+    if (!requireDb(res)) return;
     const { userId } = req.params
     const result = await pool.query(
       'SELECT weekly_report FROM user_data WHERE user_id = $1',
@@ -486,6 +520,7 @@ app.get("/api/report/:userId", async (req, res) => {
 // manually trigger morning agent (for testing)
 app.post("/api/agent/morning/:userId", async (req, res) => {
   try {
+    if (!requireDb(res)) return;
     await runMorningAgent(req.params.userId)
     res.json({ success: true })
   } catch(e) {
@@ -496,11 +531,22 @@ app.post("/api/agent/morning/:userId", async (req, res) => {
 // manually trigger weekly agent (for testing)
 app.post("/api/agent/weekly/:userId", async (req, res) => {
   try {
+    if (!requireDb(res)) return;
     await runWeeklyAgent(req.params.userId)
     res.json({ success: true })
   } catch(e) {
     res.status(500).json({ error: e.message })
   }
 })
+
+const distPath = path.join(__dirname, "dist");
+app.use(express.static(distPath, { index: false }));
+app.get(/^(?!\/api).*/, (_req, res) => {
+  res.sendFile(path.join(distPath, "index.html"), (error) => {
+    if (error) {
+      res.status(200).type("html").send("<!doctype html><meta charset='utf-8'><title>Clarity</title><p>Run npm run build, then start the server again.</p>");
+    }
+  });
+});
 
 app.listen(PORT, () => console.log('Clarity running on :' + PORT))
