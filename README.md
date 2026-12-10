@@ -14,7 +14,7 @@ npx expo start
 
 Scan the QR code with Expo Go on Android, or with the Camera app on iPhone. The phone and computer need to be on the same Wi-Fi. If they are not, use `npx expo start --tunnel`.
 
-Habits and the score work with no server. The coach and the weekly insight need the API on a URL the phone can reach:
+Home is the lake wallpaper, the companion, Talk / Room / Care / Shop, and the glass tabs. Stats holds today's score and habits with no server. The companion needs a network connection, and the coach needs the API on a URL the phone can reach:
 
 ```bash
 GROQ_API_KEY=your-key npm start
