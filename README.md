@@ -1,60 +1,62 @@
 # Clarity — Mental Clarity Coach
 
-A habit-forming mental clarity web app with an AI coach.
+A habit-forming mental clarity **web** app with an AI coach, plus the Express API that backs the mobile client.
 
-**This is a React + Vite web app, not an Expo / React Native project.** Do not run `npx expo start` or `npm install expo`. The `expo-server-sdk` dependency is only used by the Express server to send Expo push notifications; it is not the Expo app framework.
+## Which repo should I use?
 
-## Deploy to Railway
+| Goal | Repo / branch |
+| --- | --- |
+| Web UI + API server (this repo, `main`) | **clarity-app** — React 18 + Vite + Express |
+| Native Expo / React Native phone app | **[clarity-fresh](https://github.com/slandhope/clarity-fresh)** — Expo ~54, talks to this API (default Railway URL) |
+| Optional Expo Go “v1 practice” companion | Branch `cursor/clarity-appv1-design-7f22` → `mobile/` (added Dec 2026; not on `main`) |
 
-1. **Push this folder to a GitHub repo:**
-   ```bash
-   git init
-   git add .
-   git commit -m "Initial Clarity app"
-   git branch -M main
-   git remote add origin https://github.com/YOUR_USERNAME/clarity.git
-   git push -u origin main
-   ```
+**This repo’s `main` branch is not an Expo project.** Do not run `npx expo start` or `npm install expo` here. The `expo-server-sdk` dependency is only used by Express to send Expo push notifications.
 
-2. **Create a Railway project:**
-   - Go to https://railway.app/new
-   - Click **Deploy from GitHub repo**
-   - Select your `clarity` repo
-   - Railway auto-detects Node.js and runs `npm install && npm run build`, then `npm start`
+`clarity-app` was **not** converted from Expo to web: the first commit (Apr 2026) was already Vite + React. The Expo phone app has lived in **clarity-fresh** as a separate repo; it points at this server’s Railway deployment.
 
-3. **Add environment variables:**
-   - In your Railway project → **Variables** tab
-   - Add: `GROQ_API_KEY` = your key from https://console.groq.com
-   - Add: `DATABASE_URL` = your Postgres connection string (Railway Postgres plugin works)
+## Deploy to Railway (API + web)
 
-4. **Generate a public domain:**
-   - Project → **Settings** → **Networking** → **Generate Domain**
-   - Your app is live at `https://clarity-production-xxxx.up.railway.app`
+1. **Push this folder to a GitHub repo** (or use this one), then deploy from GitHub on https://railway.app/new  
+2. Railway runs `npm install && npm run build`, then `npm start`
+3. **Variables:** `GROQ_API_KEY` (https://console.groq.com), `DATABASE_URL` (Postgres)
+4. **Generate a domain** under Settings → Networking
 
-## Local dev
+## Local: web + server (clarity-app)
 
 ```bash
 npm install
-npm run dev
+npm run dev          # Vite UI at http://localhost:3000
 ```
 
-That starts the Vite frontend at **http://localhost:3000**.
-
-UI-only local work needs no API keys. Chat and other `/api/*` routes are served by Express (`npm start`), not by Vite, so for the full app locally:
+Full API locally:
 
 ```bash
 npm run build
 GROQ_API_KEY=your_key DATABASE_URL=postgres://... npm start
 ```
 
-Then open **http://localhost:3000**.
+## Local: Expo phone app (clarity-fresh)
 
-## Stack
+On your Mac:
+
+```bash
+git clone https://github.com/slandhope/clarity-fresh.git
+cd clarity-fresh
+npm install
+npx expo start
+```
+
+Then open in Expo Go / a simulator / a dev client. Verified here: `npm install` and Metro (`expo start` on :8081) succeed.
+
+Notes:
+- Default API is `https://clarity-app-production-e136.up.railway.app` (`src/constants/index.js`). Point that at a local `clarity-app` server if you need a local backend.
+- `src/secrets.js` is gitignored (used by waifu/voice helpers). Create it locally if those features are needed.
+- Native modules (HealthKit, Google Sign-In, etc.) may require a **dev client** / EAS build, not stock Expo Go, for full functionality.
+
+## Stack (this repo)
 
 - React 18 + Vite (web)
-- Tailwind CSS
-- Recharts (dashboard)
-- Lucide (icons)
-- Express (static hosting + `/api/*`, including Groq chat proxy)
-- `expo-server-sdk` (server-side push notifications only)
-- Postgres for user data; localStorage also used in the client
+- Tailwind CSS, Recharts, Lucide
+- Express (static + `/api/*`, Groq chat proxy)
+- `expo-server-sdk` (server-side push only)
+- Postgres for user data
