@@ -1,6 +1,8 @@
 # Clarity — Mental Clarity Coach
 
-A beautiful, habit-forming mental clarity app with an AI coach powered by Claude.
+A habit-forming mental clarity web app with an AI coach.
+
+**This is a React + Vite web app, not an Expo / React Native project.** Do not run `npx expo start` or `npm install expo`. The `expo-server-sdk` dependency is only used by the Express server to send Expo push notifications; it is not the Expo app framework.
 
 ## Deploy to Railway
 
@@ -20,9 +22,10 @@ A beautiful, habit-forming mental clarity app with an AI coach powered by Claude
    - Select your `clarity` repo
    - Railway auto-detects Node.js and runs `npm install && npm run build`, then `npm start`
 
-3. **Add your Anthropic API key:**
+3. **Add environment variables:**
    - In your Railway project → **Variables** tab
-   - Add: `ANTHROPIC_API_KEY` = `sk-ant-...` (get one at https://console.anthropic.com)
+   - Add: `GROQ_API_KEY` = your key from https://console.groq.com
+   - Add: `DATABASE_URL` = your Postgres connection string (Railway Postgres plugin works)
 
 4. **Generate a public domain:**
    - Project → **Settings** → **Networking** → **Generate Domain**
@@ -32,16 +35,26 @@ A beautiful, habit-forming mental clarity app with an AI coach powered by Claude
 
 ```bash
 npm install
-npm run dev          # vite dev server on :5173
-# or full build + server:
-npm run build && ANTHROPIC_API_KEY=sk-ant-... npm start
+npm run dev
 ```
+
+That starts the Vite frontend at **http://localhost:3000**.
+
+UI-only local work needs no API keys. Chat and other `/api/*` routes are served by Express (`npm start`), not by Vite, so for the full app locally:
+
+```bash
+npm run build
+GROQ_API_KEY=your_key DATABASE_URL=postgres://... npm start
+```
+
+Then open **http://localhost:3000**.
 
 ## Stack
 
-- React 18 + Vite
+- React 18 + Vite (web)
 - Tailwind CSS
 - Recharts (dashboard)
 - Lucide (icons)
-- Express (static + /api/chat proxy to Anthropic)
-- localStorage for persistence
+- Express (static hosting + `/api/*`, including Groq chat proxy)
+- `expo-server-sdk` (server-side push notifications only)
+- Postgres for user data; localStorage also used in the client
