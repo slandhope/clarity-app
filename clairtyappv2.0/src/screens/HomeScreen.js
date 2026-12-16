@@ -277,6 +277,8 @@ export default function HomeScreen({ data, profile, onSettingsPress, wallpaper }
             <View>
               <Text style={styles.appName}>CLARITY</Text>
               <Text style={[styles.dateText, { color: accent.primary }]}>{getDate()}</Text>
+              {/* CLAIRTYAPP_V2_UI — visible confirm the glass-fix snapshot is loaded */}
+              <Text style={{ color: '#a78bfa', fontSize: 10, fontWeight: '700', marginTop: 2 }}>CLAIRTYAPP_V2_UI</Text>
             </View>
           </View>
           <ProfileAvatar profile={profile} size={75} onPress={onSettingsPress} />

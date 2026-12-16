@@ -11,12 +11,16 @@ Could not create `slandhope/clairtyappv2.0` from this agent (GitHub token lacks 
 
 ## 2) One-block Mac script (download + run in Expo Go)
 
-```bash
-BASE=https://raw.githubusercontent.com/slandhope/clarity-app/cursor/clairtyapp-v2-9d11
+Prefer the refresh script in **PUSH-TO-CLAIRTYAPP-V2.md** (re-extract into `~/clairtyappv2.0` with `cp -a …/. .`). First-time extract:
+
+```zsh
+BASE='https://raw.githubusercontent.com/slandhope/clarity-app/cursor/clairtyapp-v2-9d11'
 curl -fsSL -o /tmp/clairtyappv2.0.tgz "$BASE/clairtyappv2.0.tgz"
-rm -rf clairtyappv2.0 && mkdir clairtyappv2.0 && tar -xzf /tmp/clairtyappv2.0.tgz -C clairtyappv2.0
-cd clairtyappv2.0
-grep -q CLAIRTYAPP_V2 App.js && echo "OK: patch marker found"
+rm -rf /tmp/clairtyappv2-work && mkdir /tmp/clairtyappv2-work
+tar -xzf /tmp/clairtyappv2.0.tgz -C /tmp/clairtyappv2-work
+mkdir -p ~/clairtyappv2.0 && cd ~/clairtyappv2.0
+cp -a /tmp/clairtyappv2-work/. .
+grep -q CLAIRTYAPP_V2_UI src/screens/HomeScreen.js && echo "OK: glass-fix marker"
 test -f src/secrets.js || printf "export const GROQ_API_KEY='';\nexport const ELEVENLABS_API_KEY='';\nexport const VOICE_ID='';\n" > src/secrets.js
 npm install
 npx expo start --go -c

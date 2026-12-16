@@ -1,6 +1,6 @@
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { GlassView } from 'expo-glass-effect';
+import { SolidSurface } from '../components/solidSurface';
 import { useEffect, useState } from 'react';
 import { Dimensions, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -141,7 +141,7 @@ export default function StatsScreen({ data, navigation }) {
 
           {/* Trends Card */}
           <TouchableOpacity activeOpacity={0.9} onPress={() => navigation.navigate('AnalyticsDetail')}>
-            <GlassView style={styles.trendsCard} glassEffectStyle='regular'>
+            <SolidSurface style={styles.trendsCard} glassEffectStyle='regular'>
               <View style={styles.cardHeader}>
                 <Text style={styles.cardLabel}>Wellness Trends</Text>
                 <Feather name="chevron-right" size={18} color="rgba(255,255,255,0.4)" />
@@ -155,7 +155,7 @@ export default function StatsScreen({ data, navigation }) {
                   <Text key={day} style={styles.dayText}>{day}</Text>
                 ))}
               </View>
-            </GlassView>
+            </SolidSurface>
           </TouchableOpacity>
 
           {/* Awards */}
@@ -181,7 +181,7 @@ export default function StatsScreen({ data, navigation }) {
             </View>
           </ScrollView>
 
-          <GlassView style={styles.statsContainer} glassEffectStyle='regular'>
+          <SolidSurface style={styles.statsContainer} glassEffectStyle='regular'>
             <View style={styles.tableHeader}>
               <Text style={[styles.headerText, { flex: 2 }]}>STATS</Text>
               <Text style={[styles.headerText, { flex: 1, textAlign: 'right' }]}>THIS WEEK</Text>
@@ -205,7 +205,7 @@ export default function StatsScreen({ data, navigation }) {
                 {idx < statList.length - 1 && <View style={styles.divider} />}
               </View>
             ))}
-          </GlassView>
+          </SolidSurface>
 
           <View style={{ height: 120 }} />
         </ScrollView>

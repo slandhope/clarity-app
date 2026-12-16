@@ -10,22 +10,35 @@ This is the Clarity app **before** Asuka / Live2D / WaifuStage (`clarity-fresh` 
 npm install
 # optional secrets (gitignored):
 cp src/secrets.js.example src/secrets.js   # if present; otherwise create empty exports
-npx expo start --go
+npx expo start --go -c
 ```
 
 Open in **Expo Go** on your phone (same Wi‑Fi, or use `--tunnel`).
 
 On the login screen use **Continue with Apple** or **Continue as guest** (Google Sign-In needs a custom native build).
 
+## What you should see when it works
+
+1. Brief **CLAIRTYAPP_V2 loading…** splash  
+2. Onboarding carousel → **Get started**  
+3. Login → **Continue as guest** (or Apple)  
+4. **Home** dashboard over the mountain wallpaper:
+   - **CLARITY** header + date + purple **CLAIRTYAPP_V2_UI** label  
+   - Greeting, streak / freezes pills  
+   - Solid dark cards: activity rings, steps, Clarity Pulse, Today’s Habits  
+   - Bottom tabs: **Home · Coach · Stats · Premium** (solid bar, not glass)
+
+If you only see wallpaper with no cards/tabs, you still have the old glass build — re-extract the tarball and clear Metro with `-c`.
+
 ## What changed vs original `e7cc610`
 
 - Expo **SDK 58** (`expo@^58`) for current App Store Expo Go
 - `expo-av` → `expo-audio` / `expo-video`
 - HealthKit + Google Sign-In lazy-loaded / guarded (not available in Expo Go)
-- Solid tab bar (no glass shell that can go blank in Expo Go)
+- **No GlassView** — `GlassCard` / tab bar / Coach / Stats / Premium use solid surfaces (`CLAIRTYAPP_V2_UI`). GlassView can report available in Expo Go while rendering children invisible (blank wallpaper).
 - `react-native-gesture-handler` root import + `GestureHandlerRootView`
 - Guest login supported
 
 ## Marker
 
-Search the project for `CLAIRTYAPP_V2` to confirm you have this snapshot.
+Search the project for `CLAIRTYAPP_V2` / `CLAIRTYAPP_V2_UI` to confirm you have this snapshot.

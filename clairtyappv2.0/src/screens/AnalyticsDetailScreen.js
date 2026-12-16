@@ -1,6 +1,6 @@
 import { Feather } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { GlassView } from 'expo-glass-effect';
+import { SolidSurface } from '../components/solidSurface';
 import { useEffect, useState } from 'react';
 import { Dimensions, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -181,7 +181,7 @@ export default function AnalyticsDetailScreen({ navigation, data = {} }) {
             ))}
           </View>
 
-          <GlassView style={styles.mainChartCard} glassEffectStyle='regular'>
+          <SolidSurface style={styles.mainChartCard} glassEffectStyle='regular'>
             <View>
               <Text style={styles.chartTitle}>{getChartTitle()}</Text>
               <Text style={styles.chartSubtitle}>{getChartSubtitle()}</Text>
@@ -197,54 +197,54 @@ export default function AnalyticsDetailScreen({ navigation, data = {} }) {
                 <Text key={label} style={styles.dayLabel}>{label}</Text>
               ))}
             </View>
-          </GlassView>
+          </SolidSurface>
 
           {/* Row 1: Hydration, Sleep, Recovery */}
           <View style={styles.statsGrid}>
-            <GlassView style={styles.gridItem} glassEffectStyle='regular'>
+            <SolidSurface style={styles.gridItem} glassEffectStyle='regular'>
               <Feather name="droplet" size={20} color="#6366f1" />
               <Text style={styles.gridVal}>{getHydration()}</Text>
               <Text style={styles.gridLabel}>Hydration</Text>
-            </GlassView>
+            </SolidSurface>
 
-            <GlassView style={styles.gridItem} glassEffectStyle='regular'>
+            <SolidSurface style={styles.gridItem} glassEffectStyle='regular'>
               <Feather name="moon" size={20} color="#a855f7" />
               <Text style={styles.gridVal}>{getSleep()}</Text>
               <Text style={styles.gridLabel}>Sleep</Text>
-            </GlassView>
+            </SolidSurface>
 
-            <GlassView style={styles.gridItem} glassEffectStyle='regular'>
+            <SolidSurface style={styles.gridItem} glassEffectStyle='regular'>
               <Feather name="zap" size={20} color="#f59e0b" />
               <Text style={styles.gridVal}>{recovery}%</Text>
               <Text style={styles.gridLabel}>Recovery</Text>
-            </GlassView>
+            </SolidSurface>
           </View>
 
           {/* Row 2: Steps, Active, Streak */}
           <View style={styles.statsGrid}>
-            <GlassView style={styles.gridItem} glassEffectStyle='regular'>
+            <SolidSurface style={styles.gridItem} glassEffectStyle='regular'>
               <Feather name="activity" size={20} color="#ff3b57" />
               <Text style={styles.gridVal}>{getSteps()}</Text>
               <Text style={styles.gridLabel}>Steps</Text>
-            </GlassView>
+            </SolidSurface>
 
-            <GlassView style={styles.gridItem} glassEffectStyle='regular'>
+            <SolidSurface style={styles.gridItem} glassEffectStyle='regular'>
               <Feather name="clock" size={20} color="#00d4ff" />
               <Text style={styles.gridVal}>{activeMinutes}min</Text>
               <Text style={styles.gridLabel}>Active</Text>
-            </GlassView>
+            </SolidSurface>
 
-            <GlassView style={styles.gridItem} glassEffectStyle='regular'>
+            <SolidSurface style={styles.gridItem} glassEffectStyle='regular'>
               <Feather name="trending-up" size={20} color="#4ADE80" />
               <Text style={styles.gridVal}>{streak}d</Text>
               <Text style={styles.gridLabel}>Streak</Text>
-            </GlassView>
+            </SolidSurface>
           </View>
 
-          <GlassView style={styles.insightCard} glassEffectStyle='regular'>
+          <SolidSurface style={styles.insightCard} glassEffectStyle='regular'>
             <Text style={styles.insightTitle}>✦ Clarity Insight</Text>
             <Text style={styles.insightText}>{insight}</Text>
-          </GlassView>
+          </SolidSurface>
 
           <View style={{ height: 50 }} />
         </ScrollView>

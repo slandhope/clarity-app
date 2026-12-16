@@ -1,7 +1,7 @@
 import { Feather } from '@expo/vector-icons'
 import Slider from '@react-native-community/slider'
 import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio'
-import { GlassView, isGlassEffectAPIAvailable } from 'expo-glass-effect'
+import { SolidSurface } from './solidSurface'
 import * as Haptics from 'expo-haptics'
 import { LinearGradient } from 'expo-linear-gradient'
 import { useEffect, useState } from 'react'
@@ -11,12 +11,12 @@ import { useTheme } from '../hooks/useTheme'
 const { width } = Dimensions.get('window')
 
 function GlassBox({ children, style, borderRadius = 20 }) {
-  const glassAvailable = isGlassEffectAPIAvailable()
+  const glassAvailable = false
   if (glassAvailable) {
     return (
-      <GlassView style={[{ borderRadius, overflow: 'hidden' }, style]} glassEffectStyle='regular' colorScheme='system'>
+      <SolidSurface style={[{ borderRadius, overflow: 'hidden' }, style]} glassEffectStyle='regular' colorScheme='system'>
         {children}
-      </GlassView>
+      </SolidSurface>
     )
   }
   return (
