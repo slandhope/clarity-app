@@ -7,10 +7,11 @@ import { useCallback, useEffect, useState } from 'react'
 import { Alert, Dimensions, FlatList, Image, Modal, ScrollView, Share, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import Svg, { Circle, Path } from 'react-native-svg'
-import AudioPlayer from '../components/AudioPlayer'
+import DebugStrip from '../components/DebugStrip'
 import GlassCard from '../components/GlassCard'
 import ProfileAvatar from '../components/ProfileAvatar'
 import VideoPlayer from '../components/VideoPlayer'
+// AudioPlayer (expo-audio) is lazy-required below so a native miss cannot blank Home on mount.
 import { calcScore } from '../constants'
 import { useFitnessData } from '../hooks/useFitnessData'
 import { useTheme } from '../hooks/useTheme'
@@ -123,9 +124,15 @@ function ContentCard({ item, accent, onPlay }) {
   )
 }
 
+const FALLBACK_ACCENT = {
+  primary: '#a78bfa',
+  gradient: ['#7c3aed', '#c084fc'],
+}
+
 export default function HomeScreen({ data, profile, onSettingsPress, wallpaper }) {
   const { todayHabits, streak, toggleHabit, history } = data
-  const { accent } = useTheme()
+  const theme = useTheme()
+  const accent = theme?.accent || FALLBACK_ACCENT
   const { steps = 0 } = useFitnessData(toggleHabit, todayHabits)
   const realDistance = (steps * 0.76) / 1000
 
@@ -261,6 +268,8 @@ export default function HomeScreen({ data, profile, onSettingsPress, wallpaper }
 
   return (
     <View style={{ flex: 1, backgroundColor: '#0a0a1a' }}>
+      {/* CLAIRTYAPP_V2_UI — if this red strip shows, Home mounted */}
+      <DebugStrip label='HOME mounted' />
       {currentWallpaper?.uri
         ? <Image source={{ uri: currentWallpaper.uri }} style={StyleSheet.absoluteFillObject} resizeMode='cover' />
         : <Image source={require('../../assets/wallpaper.png')} style={StyleSheet.absoluteFillObject} resizeMode='cover' />
@@ -269,7 +278,7 @@ export default function HomeScreen({ data, profile, onSettingsPress, wallpaper }
 
       <SafeAreaView style={{ flex: 1 }} edges={['top']}>
 
-        <View style={styles.header}>
+        <View style={[styles.header, { marginTop: 28 }]}>
           <View style={styles.logoRow}>
             <LinearGradient colors={accent.gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.logoMark}>
               <Feather name='star' size={14} color='#fff' />
@@ -526,7 +535,15 @@ export default function HomeScreen({ data, profile, onSettingsPress, wallpaper }
         </TouchableOpacity>
       </Modal>
 
-      {playingAudio && <AudioPlayer item={playingAudio} onClose={function () { setPlayingAudio(null) }} />}
+      {playingAudio ? (() => {
+        try {
+          const AudioPlayer = require('../components/AudioPlayer').default
+          return <AudioPlayer item={playingAudio} onClose={function () { setPlayingAudio(null) }} />
+        } catch (e) {
+          console.error('[CLAIRTYAPP_V2] AudioPlayer load failed', e?.message)
+          return null
+        }
+      })() : null}
       {playingVideo && <VideoPlayer videoId={playingVideo} onClose={function () { setPlayingVideo(null) }} />}
 
     </View>

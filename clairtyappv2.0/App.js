@@ -13,6 +13,8 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 
+import DebugStrip from './src/components/DebugStrip'
+import ErrorBoundary from './src/components/ErrorBoundary'
 import { useClarityData } from './src/hooks/useClarityData'
 import { useFitnessData } from './src/hooks/useFitnessData'
 import { useProfile } from './src/hooks/useProfile'
@@ -98,12 +100,14 @@ function TabNavigator({ data, profile, wallpaper }) {
     >
       <Tab.Screen name='Home'>
         {({ navigation }) => (
-          <HomeScreen data={data} profile={profile} wallpaper={wallpaper} onSettingsPress={() => navigation.navigate('Settings')} />
+          <ErrorBoundary>
+            <HomeScreen data={data} profile={profile} wallpaper={wallpaper} onSettingsPress={() => navigation.navigate('Settings')} />
+          </ErrorBoundary>
         )}
       </Tab.Screen>
-      <Tab.Screen name='Coach'>{() => <CoachScreen data={data} />}</Tab.Screen>
-      <Tab.Screen name='Stats'>{({ navigation }) => <StatsScreen data={data} navigation={navigation} />}</Tab.Screen>
-      <Tab.Screen name='Premium'>{() => <PremiumScreen />}</Tab.Screen>
+      <Tab.Screen name='Coach'>{() => <ErrorBoundary><CoachScreen data={data} /></ErrorBoundary>}</Tab.Screen>
+      <Tab.Screen name='Stats'>{({ navigation }) => <ErrorBoundary><StatsScreen data={data} navigation={navigation} /></ErrorBoundary>}</Tab.Screen>
+      <Tab.Screen name='Premium'>{() => <ErrorBoundary><PremiumScreen /></ErrorBoundary>}</Tab.Screen>
     </Tab.Navigator>
   )
 }
@@ -116,6 +120,7 @@ function App() {
   const [showOnboarding, setShowOnboarding] = useState(true)
   const [showLogin, setShowLogin] = useState(true)
   const [bootReady, setBootReady] = useState(false)
+  const [phaseHint, setPhaseHint] = useState('boot')
 
   const { steps } = useFitnessData(data.toggleHabit, data.todayHabits)
 
@@ -150,6 +155,12 @@ function App() {
 
   useEffect(() => {
     let cancelled = false
+    const bootTimer = setTimeout(() => {
+      if (!cancelled) {
+        console.warn('[CLAIRTYAPP_V2] bootReady forced after timeout')
+        setBootReady(true)
+      }
+    }, 4000)
     ;(async () => {
       try {
         const [onboarding, loginType] = await Promise.all([
@@ -161,18 +172,50 @@ function App() {
         if (loginType === 'apple' || loginType === 'google' || loginType === 'guest') {
           setShowLogin(false)
         }
+      } catch (e) {
+        console.warn('[CLAIRTYAPP_V2] boot storage read failed', e?.message)
       } finally {
         if (!cancelled) setBootReady(true)
       }
     })()
-    return () => { cancelled = true }
+    return () => {
+      cancelled = true
+      clearTimeout(bootTimer)
+    }
   }, [])
 
+  useEffect(() => {
+    if (!data.loaded || !bootReady) setPhaseHint('loading')
+    else if (showOnboarding) setPhaseHint('onboarding')
+    else if (showLogin) setPhaseHint('login')
+    else setPhaseHint('tabs')
+  }, [data.loaded, bootReady, showOnboarding, showLogin])
+
+  const shell = (child, stripLabel) => (
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <ThemeContext.Provider value={theme}>
+        <SafeAreaProvider>
+          <StatusBar style='light' />
+          <ErrorBoundary>
+            <View style={{ flex: 1 }}>
+              <DebugStrip label={stripLabel} />
+              {child}
+            </View>
+          </ErrorBoundary>
+        </SafeAreaProvider>
+      </ThemeContext.Provider>
+    </GestureHandlerRootView>
+  )
+
   if (!data.loaded || !bootReady) {
-    return (
+    return shell(
       <View style={{ flex: 1, backgroundColor: '#0a0a1a', alignItems: 'center', justifyContent: 'center' }}>
         <Text style={{ color: 'rgba(255,255,255,0.7)' }}>CLAIRTYAPP_V2 loading…</Text>
-      </View>
+        <Text style={{ color: 'rgba(255,255,255,0.4)', marginTop: 8, fontSize: 12 }}>
+          data.loaded={String(data.loaded)} bootReady={String(bootReady)}
+        </Text>
+      </View>,
+      `phase=loading · ${phaseHint}`
     )
   }
 
@@ -183,19 +226,11 @@ function App() {
       ? { uri: currentWallpaper.uri }
       : require('./assets/wallpaper.png')
 
-  const shell = (child) => (
-    <GestureHandlerRootView style={{ flex: 1 }}>
-      <ThemeContext.Provider value={theme}>
-        <SafeAreaProvider>
-          <StatusBar style='light' />
-          {child}
-        </SafeAreaProvider>
-      </ThemeContext.Provider>
-    </GestureHandlerRootView>
-  )
-
   if (showOnboarding) {
-    return shell(<OnboardingScreen onDone={() => setShowOnboarding(false)} />)
+    return shell(
+      <OnboardingScreen onDone={() => setShowOnboarding(false)} />,
+      'phase=onboarding'
+    )
   }
 
   if (showLogin) {
@@ -206,7 +241,8 @@ function App() {
           profile.reloadProfile()
           setShowLogin(false)
         }}
-      />
+      />,
+      'phase=login'
     )
   }
 
@@ -233,7 +269,8 @@ function App() {
           </Stack.Screen>
         </Stack.Navigator>
       </NavigationContainer>
-    </View>
+    </View>,
+    'phase=tabs (Home should show second strip)'
   )
 }
 

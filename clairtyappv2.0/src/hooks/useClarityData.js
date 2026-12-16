@@ -15,7 +15,16 @@ export function useClarityData() {
   const [userId, setUserId] = useState(null);
 
   useEffect(() => {
-    (async () => {
+    let cancelled = false
+    // Never hang forever on network — blank wallpaper often = stuck boot
+    const forceTimer = setTimeout(() => {
+      if (!cancelled) {
+        console.warn('[CLAIRTYAPP_V2] useClarityData force loaded after timeout')
+        setLoaded(true)
+      }
+    }, 6000)
+
+    ;(async () => {
       try {
         await new Promise(resolve => setTimeout(resolve, 100))
 
@@ -28,17 +37,17 @@ export function useClarityData() {
           })
           await AsyncStorage.setItem('user-id', uid)
         }
-        setUserId(uid)
+        if (!cancelled) setUserId(uid)
 
-        // get JWT token if we don't have one
+        // get JWT token if we don't have one (timeout inside login())
         const existingToken = await AsyncStorage.getItem('auth-token')
         if(!existingToken) {
           const userName = await AsyncStorage.getItem('user-name') || 'User'
-          const loginType = await AsyncStorage.getItem('login-type') || 'apple'
+          const loginType = await AsyncStorage.getItem('login-type') || 'guest'
           await login(uid, userName, loginType)
         }
 
-        // register push token
+        // register push token — never block boot
         try {
           const { status } = await Notifications.requestPermissionsAsync()
           if(status === 'granted') {
@@ -56,7 +65,7 @@ export function useClarityData() {
         try {
           const res = await apiCall('/api/sync/' + uid)
           const serverData = await res.json()
-          if(serverData.exists) {
+          if(serverData.exists && !cancelled) {
             setHistory(serverData.history || {})
             setSeenMilestones(serverData.seenMilestones || [])
             await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify({
@@ -73,7 +82,7 @@ export function useClarityData() {
         }
 
         const raw = await AsyncStorage.getItem(STORAGE_KEY);
-        if(raw) {
+        if(raw && !cancelled) {
           const data = JSON.parse(raw);
           setHistory(data.history || {});
           setMessages(data.messages || []);
@@ -82,9 +91,15 @@ export function useClarityData() {
         }
       } catch(e) {
         console.log('load error:', e)
+      } finally {
+        if (!cancelled) setLoaded(true);
       }
-      setLoaded(true);
     })();
+
+    return () => {
+      cancelled = true
+      clearTimeout(forceTimer)
+    }
   }, []);
 
   useEffect(() => {

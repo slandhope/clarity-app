@@ -19,16 +19,16 @@ On the login screen use **Continue with Apple** or **Continue as guest** (Google
 
 ## What you should see when it works
 
-1. Brief **CLAIRTYAPP_V2 loading…** splash  
-2. Onboarding carousel → **Get started**  
+1. A **red debug strip** at the top (`CLAIRTYAPP_V2_UI · phase=…`) on every screen  
+2. Brief **CLAIRTYAPP_V2 loading…** then onboarding → **Get started**  
 3. Login → **Continue as guest** (or Apple)  
-4. **Home** dashboard over the mountain wallpaper:
+4. **Home** with a second red strip `HOME mounted`, then:
    - **CLARITY** header + date + purple **CLAIRTYAPP_V2_UI** label  
    - Greeting, streak / freezes pills  
    - Solid dark cards: activity rings, steps, Clarity Pulse, Today’s Habits  
-   - Bottom tabs: **Home · Coach · Stats · Premium** (solid bar, not glass)
+   - Bottom tabs: **Home · Coach · Stats · Premium**
 
-If you only see wallpaper with no cards/tabs, you still have the old glass build — re-extract the tarball and clear Metro with `-c`.
+If wallpaper only and **no red strip** → old bundle (see `PUSH-TO-CLAIRTYAPP-V2.md`). If red strip + crash UI → paste the error.
 
 ## What changed vs original `e7cc610`
 

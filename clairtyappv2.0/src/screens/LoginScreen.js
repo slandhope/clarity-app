@@ -46,9 +46,12 @@ export default function LoginScreen({ onLogin }) {
   const finishLogin = async (firstName, loginType) => {
     const userId = await getOrCreateUserId()
     const loggedIn = await login(userId, firstName, loginType)
+    // CLAIRTYAPP_V2 — allow offline / guest even if Railway login fails
     if (!loggedIn) {
-      Alert.alert('Error', 'Could not connect to server. Try again.')
-      return false
+      console.warn('[CLAIRTYAPP_V2] server login failed; continuing locally as', loginType)
+      if (loginType !== 'guest') {
+        Alert.alert('Offline mode', 'Could not reach server. Continuing with local data.')
+      }
     }
     onLogin(firstName)
     return true
@@ -193,15 +196,18 @@ export default function LoginScreen({ onLogin }) {
             </Text>
           </TouchableOpacity>
 
+          <TouchableOpacity
+            onPress={handleGuestLogin}
+            style={[styles.whitePillBtn, { backgroundColor: 'rgba(255,255,255,0.9)' }]}
+            activeOpacity={0.85}
+            disabled={loading}
+          >
+            <Text style={styles.btnText}>Continue as guest</Text>
+          </TouchableOpacity>
           {isExpoGo ? (
-            <TouchableOpacity
-              onPress={handleGuestLogin}
-              style={[styles.whitePillBtn, { backgroundColor: 'rgba(255,255,255,0.9)' }]}
-              activeOpacity={0.85}
-              disabled={loading}
-            >
-              <Text style={styles.btnText}>Continue as guest</Text>
-            </TouchableOpacity>
+            <Text style={{ color: 'rgba(255,255,255,0.55)', fontSize: 11, textAlign: 'center', marginTop: 4 }}>
+              Expo Go · Google Sign-In needs a dev build
+            </Text>
           ) : null}
 
           <Text style={styles.terms}>
