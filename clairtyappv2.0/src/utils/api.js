@@ -21,7 +21,9 @@ export async function apiCall(endpoint, options = {}) {
     headers['Authorization'] = 'Bearer ' + token
   }
 
-  const t = withTimeout(8000, endpoint)
+  // Claude /api/chat often exceeds 8s; keep other routes snappy
+  const timeoutMs = String(endpoint).includes('/api/chat') ? 60000 : 8000
+  const t = withTimeout(timeoutMs, endpoint)
   try {
     const res = await fetch(API_URL + endpoint, {
       ...options,
