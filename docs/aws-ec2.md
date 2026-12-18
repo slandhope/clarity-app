@@ -121,24 +121,55 @@ export const API_URL = 'https://api.YOURDOMAIN.com'
 
 ## Coach shows the same generic reply?
 
-Expo `CoachScreen` does `json.content?.[0]?.text || "I'm here to help with your mental clarity journey!"`.  
-If `/api/chat` returns `{ "error": "..." }` (e.g. retired model), every prompt gets that fallback.
+Expo `CoachScreen` does `json.content?.[0]?.text || "I'm here to help with your mental clarity journey!"`.
 
-```bash
-# From Mac — should return content[0].text, not error:
-curl -sS -X POST http://PUBLIC_IP:3000/api/chat \
-  -H 'Content-Type: application/json' \
-  -d '{"system":"You are Clarity. Reply in one short sentence.","messages":[{"role":"user","content":"Say hello"}]}'
-```
+Two failures look identical in the app:
+1. `{ "error": "model … retired" }` — no `content`
+2. Claude returns `content[0]` as a **thinking** block (no `.text`) — Expo only reads index `0`
 
-On EC2, set a current model and restart:
+Valid model id: **`claude-sonnet-5-5`**. Server must return `{ "content": [{ "type": "text", "text": "..." }] }` with text in `[0]`.
+
+### On the EC2 box (SSH)
 
 ```bash
 cd ~/clarity-app
+echo "=== .env model ==="
+grep -E '^(ANTHROPIC_MODEL|ANTHROPIC_API_KEY)=' .env | sed 's/=sk-ant-.*/=sk-ant-***/'
+
+# Ensure current model
 grep -q '^ANTHROPIC_MODEL=' .env \
   && sed -i 's/^ANTHROPIC_MODEL=.*/ANTHROPIC_MODEL=claude-sonnet-5-5/' .env \
   || echo 'ANTHROPIC_MODEL=claude-sonnet-5-5' >> .env
-pm2 restart clarity-api || (pkill -f 'node server.js'; npm start)
+
+# Pull fix that strips thinking blocks (or redeploy this branch)
+git fetch origin cursor/claude-api-server-7334 && git checkout cursor/claude-api-server-7334 && git pull
+
+pm2 restart clarity-api 2>/dev/null || (pkill -f 'node server.js'; nohup npm start >/tmp/clarity.log 2>&1 &)
+sleep 1
+curl -sS http://127.0.0.1:3000/api/health; echo
+
+# Body shape matches CoachScreen (system + messages[-6])
+curl -sS -X POST http://127.0.0.1:3000/api/chat \
+  -H 'Content-Type: application/json' \
+  -d '{"system":"You are Clarity, a warm mental clarity coach. Be concise.","messages":[{"role":"user","content":"What should I focus on today?"}]}'
+echo
+# EXPECT exactly: {"content":[{"type":"text","text":"...actual reply..."}]}
+# FAIL if content[0].type is "thinking" or if you see {"error":...}
+```
+
+### On your Mac
+
+```bash
+# Must be the EC2 host (not Railway)
+rg -n "API_URL" ~/clairtyappv2.0/src/constants/index.js
+# → export const API_URL = 'http://3.106.204.252:3000'
+
+curl -sS -X POST http://3.106.204.252:3000/api/chat \
+  -H 'Content-Type: application/json' \
+  -d '{"system":"You are Clarity, a warm mental clarity coach. Be concise.","messages":[{"role":"user","content":"What should I focus on today?"}]}'
+echo
+# EXPECT: {"content":[{"type":"text","text":"..."}]}
+# Then restart Expo Metro so the app reloads API_URL if you changed it.
 ```
 
 ## Cost caveats

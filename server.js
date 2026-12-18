@@ -118,7 +118,21 @@ async function callClaude(systemPrompt, userMessage, maxTokens = 1000) {
     const errMsg = data?.error?.message || JSON.stringify(data)
     throw new Error(`Anthropic ${response.status}: ${errMsg}`)
   }
-  return data.content?.map((c) => c.text || "").join("\n") || ""
+  // Sonnet 5.5+ may prepend thinking blocks (no .text) — only join text blocks.
+  return anthropicText(data.content)
+}
+
+/** Expo CoachScreen reads content[0].text — strip thinking/tool blocks. */
+function anthropicText(content) {
+  return (content || [])
+    .filter((c) => c?.type === "text" && c.text)
+    .map((c) => c.text)
+    .join("\n")
+}
+
+function anthropicContentForExpo(content) {
+  const text = anthropicText(content)
+  return [{ type: "text", text }]
 }
 
 // ─── PUSH NOTIFICATION HELPER ─────────────────────────────
@@ -537,8 +551,8 @@ LIVE DATA FROM SERVER:
       })
     }
 
-    // Anthropic shape matches what Expo expects: content[0].text
-    res.json({ content: data.content || [{ type: "text", text: "" }] })
+    // Expo CoachScreen: json.content?.[0]?.text — never put thinking first.
+    res.json({ content: anthropicContentForExpo(data.content) })
   } catch(e) {
     console.error(e)
     res.status(500).json({ error: "chat failed" })
