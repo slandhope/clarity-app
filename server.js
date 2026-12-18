@@ -4,25 +4,68 @@ import path from "path";
 import { fileURLToPath } from "url";
 import cron from "node-cron";
 import { Expo } from "expo-server-sdk";
+import { existsSync, readFileSync } from "fs";
+
+// Load .env if present (no dotenv dependency required)
+try {
+  const envPath = path.join(path.dirname(fileURLToPath(import.meta.url)), ".env");
+  if (existsSync(envPath)) {
+    for (const line of readFileSync(envPath, "utf8").split("\n")) {
+      const trimmed = line.trim();
+      if (!trimmed || trimmed.startsWith("#")) continue;
+      const eq = trimmed.indexOf("=");
+      if (eq <= 0) continue;
+      const key = trimmed.slice(0, eq).trim();
+      let val = trimmed.slice(eq + 1).trim();
+      if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+        val = val.slice(1, -1);
+      }
+      if (process.env[key] === undefined) process.env[key] = val;
+    }
+  }
+} catch (_) { /* ignore */ }
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const { Pool } = pkg;
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+const HOST = process.env.HOST || "0.0.0.0";
+const ANTHROPIC_MODEL = process.env.ANTHROPIC_MODEL || "claude-sonnet-4-20250514";
 const expo = new Expo();
 
 app.use(express.json({ limit: "1mb" }));
+
+// CORS so Expo (simulator / device / web) can call this API
+app.use((req, res, next) => {
+  res.setHeader("Access-Control-Allow-Origin", "*");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
+  res.setHeader("Access-Control-Allow-Methods", "GET,POST,OPTIONS");
+  if (req.method === "OPTIONS") return res.sendStatus(204);
+  next();
+});
+
 app.use('/audio', express.static(path.join(__dirname, 'public/audio')))
 app.use('/video', express.static(path.join(__dirname, 'public/video')))
 
-const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-  ssl: { rejectUnauthorized: false }
-});
+const hasDatabase = Boolean(process.env.DATABASE_URL);
+const pool = hasDatabase
+  ? new Pool({
+      connectionString: process.env.DATABASE_URL,
+      ssl:
+        process.env.DATABASE_SSL === "false" ||
+        /localhost|127\.0\.0\.1/.test(process.env.DATABASE_URL)
+          ? false
+          : { rejectUnauthorized: false },
+    })
+  : null;
 
 // ─── DB INIT ──────────────────────────────────────────────
 async function initDB() {
+  if (!pool) {
+    console.log("DATABASE_URL not set — sync/goals/agents disabled; /api/chat still works")
+    return
+  }
   try {
     await pool.query(`
       CREATE TABLE IF NOT EXISTS users (
@@ -53,25 +96,28 @@ async function initDB() {
 
 initDB()
 
-// ─── GROQ HELPER ──────────────────────────────────────────
-async function callGroq(systemPrompt, userMessage, maxTokens = 1000) {
-  const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+// ─── ANTHROPIC / CLAUDE HELPER ────────────────────────────
+async function callClaude(systemPrompt, userMessage, maxTokens = 1000) {
+  const response = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      "Authorization": 'Bearer ' + process.env.GROQ_API_KEY,
+      "x-api-key": process.env.ANTHROPIC_API_KEY,
+      "anthropic-version": "2023-06-01",
     },
     body: JSON.stringify({
-      model: "llama-3.3-70b-versatile",
+      model: ANTHROPIC_MODEL,
       max_tokens: maxTokens,
-      messages: [
-        { role: "system", content: systemPrompt },
-        { role: "user", content: userMessage }
-      ],
+      system: systemPrompt,
+      messages: [{ role: "user", content: userMessage }],
     }),
   })
   const data = await response.json()
-  return data.choices?.[0]?.message?.content || ''
+  if (!response.ok) {
+    const errMsg = data?.error?.message || JSON.stringify(data)
+    throw new Error(`Anthropic ${response.status}: ${errMsg}`)
+  }
+  return data.content?.map((c) => c.text || "").join("\n") || ""
 }
 
 // ─── PUSH NOTIFICATION HELPER ─────────────────────────────
@@ -167,7 +213,7 @@ Return ONLY this JSON format, use ONLY these habitIds: sleep, exercise, hydratio
 {"notification":"short friendly morning message","goals":[{"habitId":"sleep","target":"8 hours","tip":"tip here"},{"habitId":"hydration","target":"2.5L","tip":"tip here"}],"newHabit":{"id":"gratitude","label":"5 min gratitude","emoji":"🙏","tip":"tip here"}}
 `
 
-    const reply = await callGroq(systemPrompt, userMessage)
+    const reply = await callClaude(systemPrompt, userMessage)
 
     try {
       const jsonMatch = reply.match(/\{[\s\S]*\}/)
@@ -216,7 +262,7 @@ async function runWeeklyAgent(userId) {
     const userName = userResult.rows[0]?.name || 'there'
     const analysis = analyzeUserData(userData.history || {}, userData.steps, userData.sleep_hours)
 
-    const report = await callGroq(
+    const report = await callClaude(
       'You are Clarity Coach. Generate a personalized weekly wellness report. Be encouraging, specific and science-backed. Max 200 words.',
       `
 User: ${userName}
@@ -276,7 +322,7 @@ async function runEveningAgent(userId) {
       return
     }
 
-    const message = await callGroq(
+    const message = await callClaude(
       'You are Clarity Coach. Write a short gentle evening reminder. Max 50 words. Be encouraging not preachy.',
       'User missed these habits today: ' + missedHabits.join(', ') + '. Steps today: ' + analysis.steps + '. Write a gentle nudge.'
     )
@@ -297,38 +343,50 @@ async function runEveningAgent(userId) {
 }
 
 // ─── CRON JOBS ────────────────────────────────────────────
-// Morning agent - 7am every day
-cron.schedule('0 7 * * *', async () => {
-  console.log('Running morning agent...')
-  const users = await pool.query('SELECT user_id FROM user_data')
-  for(const user of users.rows) {
-    await runMorningAgent(user.user_id)
-  }
-})
+if (pool) {
+  // Morning agent - 7am every day
+  cron.schedule('0 7 * * *', async () => {
+    console.log('Running morning agent...')
+    const users = await pool.query('SELECT user_id FROM user_data')
+    for(const user of users.rows) {
+      await runMorningAgent(user.user_id)
+    }
+  })
 
-// Evening check-in - 8pm every day
-cron.schedule('0 20 * * *', async () => {
-  console.log('Running evening agent...')
-  const users = await pool.query('SELECT user_id FROM user_data')
-  for(const user of users.rows) {
-    await runEveningAgent(user.user_id)
-  }
-})
+  // Evening check-in - 8pm every day
+  cron.schedule('0 20 * * *', async () => {
+    console.log('Running evening agent...')
+    const users = await pool.query('SELECT user_id FROM user_data')
+    for(const user of users.rows) {
+      await runEveningAgent(user.user_id)
+    }
+  })
 
-// Weekly report - Sunday 9am
-cron.schedule('0 9 * * 0', async () => {
-  console.log('Running weekly agent...')
-  const users = await pool.query('SELECT user_id FROM user_data')
-  for(const user of users.rows) {
-    await runWeeklyAgent(user.user_id)
-  }
-})
+  // Weekly report - Sunday 9am
+  cron.schedule('0 9 * * 0', async () => {
+    console.log('Running weekly agent...')
+    const users = await pool.query('SELECT user_id FROM user_data')
+    for(const user of users.rows) {
+      await runWeeklyAgent(user.user_id)
+    }
+  })
+}
 
 // ─── API ROUTES ───────────────────────────────────────────
+
+app.get("/api/health", (_req, res) => {
+  res.json({
+    ok: true,
+    anthropic: Boolean(process.env.ANTHROPIC_API_KEY),
+    database: Boolean(pool),
+    model: ANTHROPIC_MODEL,
+  })
+})
 
 // sync user data + steps + sleep + push token
 app.post("/api/sync", async (req, res) => {
   try {
+    if (!pool) return res.status(503).json({ error: "DATABASE_URL not set" })
     const { userId, name, history, seenMilestones, steps, sleepHours, pushToken } = req.body
     if(!userId) return res.status(400).json({ error: 'userId required' })
 
@@ -365,6 +423,7 @@ app.post("/api/sync", async (req, res) => {
 // load user data
 app.get("/api/sync/:userId", async (req, res) => {
   try {
+    if (!pool) return res.status(503).json({ error: "DATABASE_URL not set" })
     const { userId } = req.params
     const userResult = await pool.query('SELECT * FROM users WHERE id = $1', [userId])
     const dataResult = await pool.query('SELECT * FROM user_data WHERE user_id = $1', [userId])
@@ -387,6 +446,7 @@ app.get("/api/sync/:userId", async (req, res) => {
 // get AI goals for today
 app.get("/api/goals/:userId", async (req, res) => {
   try {
+    if (!pool) return res.status(503).json({ error: "DATABASE_URL not set" })
     const { userId } = req.params
     const result = await pool.query(
       'SELECT ai_goals, ai_goals_date, ai_new_habit, weekly_report FROM user_data WHERE user_id = $1',
@@ -409,28 +469,32 @@ app.get("/api/goals/:userId", async (req, res) => {
   }
 })
 
-// chat with coach - now pulls user data from DB
+// chat with coach — Claude / Anthropic only
 app.post("/api/chat", async (req, res) => {
   try {
-    if(!process.env.GROQ_API_KEY) {
-      return res.status(500).json({ error: "GROQ_API_KEY not set" })
+    if(!process.env.ANTHROPIC_API_KEY) {
+      return res.status(500).json({ error: "ANTHROPIC_API_KEY not set" })
     }
 
     const { system, messages, userId } = req.body
+    if (!Array.isArray(messages) || messages.length === 0) {
+      return res.status(400).json({ error: "messages required" })
+    }
 
-    let enrichedSystem = system
+    let enrichedSystem = system || "You are Clarity, a warm mental clarity coach."
 
-    // if userId provided, enrich with DB data
-    if(userId) {
-      const result = await pool.query('SELECT * FROM user_data WHERE user_id = $1', [userId])
-      if(result.rows.length > 0) {
-        const userData = result.rows[0]
-        const analysis = analyzeUserData(
-          userData.history || {},
-          userData.steps,
-          userData.sleep_hours
-        )
-        enrichedSystem = system + `
+    // if userId provided and DB is configured, enrich with live data
+    if(userId && pool) {
+      try {
+        const result = await pool.query('SELECT * FROM user_data WHERE user_id = $1', [userId])
+        if(result.rows.length > 0) {
+          const userData = result.rows[0]
+          const analysis = analyzeUserData(
+            userData.history || {},
+            userData.steps,
+            userData.sleep_hours
+          )
+          enrichedSystem = enrichedSystem + `
 
 LIVE DATA FROM SERVER:
 - Steps today: ${analysis.steps}
@@ -440,28 +504,40 @@ LIVE DATA FROM SERVER:
 - Weak habits: ${analysis.weakHabits.join(', ') || 'none'}
 - Strong habits: ${analysis.strongHabits.join(', ') || 'none'}
 - Is weekend: ${analysis.isWeekend}`
+        }
+      } catch (e) {
+        console.error('chat enrich error:', e.message)
       }
     }
 
-    const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+    const response = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "Authorization": 'Bearer ' + process.env.GROQ_API_KEY,
+        "x-api-key": process.env.ANTHROPIC_API_KEY,
+        "anthropic-version": "2023-06-01",
       },
       body: JSON.stringify({
-        model: "llama-3.3-70b-versatile",
+        model: ANTHROPIC_MODEL,
         max_tokens: 1000,
-        messages: [
-          { role: "system", content: enrichedSystem },
-          ...messages
-        ],
+        system: enrichedSystem,
+        messages: messages.map((m) => ({
+          role: m.role === "assistant" ? "assistant" : "user",
+          content: typeof m.content === "string" ? m.content : String(m.content ?? ""),
+        })),
       }),
     })
 
     const data = await response.json()
-    const text = data.choices?.[0]?.message?.content || ''
-    res.json({ content: [{ type: 'text', text }] })
+    if (!response.ok) {
+      console.error("Anthropic error:", data)
+      return res.status(response.status).json({
+        error: data?.error?.message || "Anthropic request failed",
+      })
+    }
+
+    // Anthropic shape matches what Expo expects: content[0].text
+    res.json({ content: data.content || [{ type: "text", text: "" }] })
   } catch(e) {
     console.error(e)
     res.status(500).json({ error: "chat failed" })
@@ -471,6 +547,7 @@ LIVE DATA FROM SERVER:
 // get weekly report
 app.get("/api/report/:userId", async (req, res) => {
   try {
+    if (!pool) return res.status(503).json({ error: "DATABASE_URL not set" })
     const { userId } = req.params
     const result = await pool.query(
       'SELECT weekly_report FROM user_data WHERE user_id = $1',
@@ -486,6 +563,10 @@ app.get("/api/report/:userId", async (req, res) => {
 // manually trigger morning agent (for testing)
 app.post("/api/agent/morning/:userId", async (req, res) => {
   try {
+    if (!pool) return res.status(503).json({ error: "DATABASE_URL not set" })
+    if (!process.env.ANTHROPIC_API_KEY) {
+      return res.status(500).json({ error: "ANTHROPIC_API_KEY not set" })
+    }
     await runMorningAgent(req.params.userId)
     res.json({ success: true })
   } catch(e) {
@@ -496,6 +577,10 @@ app.post("/api/agent/morning/:userId", async (req, res) => {
 // manually trigger weekly agent (for testing)
 app.post("/api/agent/weekly/:userId", async (req, res) => {
   try {
+    if (!pool) return res.status(503).json({ error: "DATABASE_URL not set" })
+    if (!process.env.ANTHROPIC_API_KEY) {
+      return res.status(500).json({ error: "ANTHROPIC_API_KEY not set" })
+    }
     await runWeeklyAgent(req.params.userId)
     res.json({ success: true })
   } catch(e) {
@@ -503,4 +588,8 @@ app.post("/api/agent/weekly/:userId", async (req, res) => {
   }
 })
 
-app.listen(PORT, () => console.log('Clarity running on :' + PORT))
+app.listen(PORT, HOST, () => {
+  console.log(`Clarity API on http://${HOST}:${PORT}`)
+  console.log(`Anthropic: ${process.env.ANTHROPIC_API_KEY ? "configured" : "MISSING ANTHROPIC_API_KEY"}`)
+  console.log(`Database: ${pool ? "configured" : "optional (not set)"}`)
+})
