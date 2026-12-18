@@ -603,6 +603,14 @@ app.post("/api/agent/weekly/:userId", async (req, res) => {
   }
 })
 
+// JSON 404 for unknown /api/* (Expo JSON.parse fails on Express HTML 404s)
+app.use("/api", (_req, res) => {
+  res.status(404).json({
+    error: "not found",
+    hint: "Chat works without DATABASE_URL. Habit routes (/api/daily-habits, /api/complete-habit, /api/freezes, /api/login) need a fuller API + optional Postgres.",
+  })
+})
+
 app.listen(PORT, HOST, () => {
   console.log(`Clarity API on http://${HOST}:${PORT}`)
   console.log(`Anthropic: ${process.env.ANTHROPIC_API_KEY ? "configured" : "MISSING ANTHROPIC_API_KEY"}`)

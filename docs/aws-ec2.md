@@ -112,6 +112,24 @@ export const API_URL = 'http://PUBLIC_IP:3000'
 export const API_URL = 'https://api.YOURDOMAIN.com'
 ```
 
+## Coach Metro: `timeout /api/chat 8000ms`
+
+Claude often needs >8s. Raise the Expo client timeout (chat only → 60s):
+
+```bash
+# Mac one-liner
+perl -i -0pe 's/const t = withTimeout\(8000, endpoint\)/const timeoutMs = String(endpoint).includes("\/api\/chat") ? 60000 : 8000\n  const t = withTimeout(timeoutMs, endpoint)/s' ~/clairtyappv2.0/src/utils/api.js
+
+# or curl the same patch from this branch
+curl -fsSL https://raw.githubusercontent.com/slandhope/clarity-app/cursor/claude-api-server-7334/patches/raise-chat-timeout.sh | bash
+```
+
+Also landed on branch `cursor/clairtyapp-v2-9d11` (`clairtyappv2.0/src/utils/api.js`). Restart Metro after patching.
+
+## Habits: `JSON Parse error Unexpected character: <`
+
+That `<` is **HTML** from Express (`Cannot GET /api/daily-habits/...`). Habit sync routes are not required for Coach chat. **`DATABASE_URL` is optional** for `/api/chat`; habits/sync need Postgres + those endpoints (or ignore until a fuller API is deployed).
+
 ## Env
 | Variable | Required |
 | --- | --- |
