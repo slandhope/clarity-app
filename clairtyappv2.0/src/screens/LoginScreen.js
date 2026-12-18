@@ -1,26 +1,13 @@
-import { FontAwesome } from '@expo/vector-icons'
 import AsyncStorage from '@react-native-async-storage/async-storage'
-import * as AppleAuthentication from 'expo-apple-authentication'
 import Constants, { ExecutionEnvironment } from 'expo-constants'
 import * as Haptics from 'expo-haptics'
-import { LinearGradient } from 'expo-linear-gradient'
-import { useState } from 'react'
-import { Alert, Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import { useEffect, useState } from 'react'
+import { Alert, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { login } from '../utils/api'
 
-// Google Sign-In uses TurboModuleRegistry.getEnforcing — crashes Expo Go if imported at top level.
+// CLAIRTYAPP_V2 — opaque login (no glass / no wallpaper-only blank)
 const isExpoGo = Constants.executionEnvironment === ExecutionEnvironment.StoreClient
-
-function getGoogleSignIn() {
-  if (isExpoGo) return null
-  try {
-    return require('@react-native-google-signin/google-signin')
-  } catch (e) {
-    console.log('Google Sign-In unavailable:', e.message)
-    return null
-  }
-}
 
 async function getOrCreateUserId() {
   let uid = await AsyncStorage.getItem('user-id')
@@ -43,15 +30,15 @@ async function getOrCreateUserId() {
 export default function LoginScreen({ onLogin }) {
   const [loading, setLoading] = useState(false)
 
+  useEffect(() => {
+    console.log('[CLAIRTYAPP_V2] LoginScreen mounted (opaque solid)')
+  }, [])
+
   const finishLogin = async (firstName, loginType) => {
     const userId = await getOrCreateUserId()
     const loggedIn = await login(userId, firstName, loginType)
-    // CLAIRTYAPP_V2 — allow offline / guest even if Railway login fails
     if (!loggedIn) {
       console.warn('[CLAIRTYAPP_V2] server login failed; continuing locally as', loginType)
-      if (loginType !== 'guest') {
-        Alert.alert('Offline mode', 'Could not reach server. Continuing with local data.')
-      }
     }
     onLogin(firstName)
     return true
@@ -61,6 +48,15 @@ export default function LoginScreen({ onLogin }) {
     try {
       setLoading(true)
       await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
+      // Lazy-load Apple auth so a missing native module cannot blank this screen
+      let AppleAuthentication
+      try {
+        AppleAuthentication = require('expo-apple-authentication')
+      } catch (e) {
+        Alert.alert('Apple Sign-In unavailable', 'Use Continue as guest.')
+        setLoading(false)
+        return
+      }
       const credential = await AppleAuthentication.signInAsync({
         requestedScopes: [
           AppleAuthentication.AppleAuthenticationScope.FULL_NAME,
@@ -68,69 +64,13 @@ export default function LoginScreen({ onLogin }) {
         ],
       })
       const firstName = credential.fullName?.givenName || 'User'
-      const email = credential.email || ''
-
       await AsyncStorage.setItem('user-name', firstName)
-      await AsyncStorage.setItem('user-email', email)
+      await AsyncStorage.setItem('user-email', credential.email || '')
       await AsyncStorage.setItem('login-type', 'apple')
-
       await finishLogin(firstName, 'apple')
     } catch (e) {
       if (e.code !== 'ERR_REQUEST_CANCELED') {
-        Alert.alert('Error', 'Apple login failed. Try again.')
-      }
-    }
-    setLoading(false)
-  }
-
-  const handleGoogleLogin = async () => {
-    const gsi = getGoogleSignIn()
-    if (!gsi) {
-      Alert.alert(
-        'Needs a development build',
-        'Google Sign-In is not available in Expo Go. Use Apple, Continue as guest, or build a dev client.'
-      )
-      return
-    }
-
-    const { GoogleSignin, statusCodes } = gsi
-    try {
-      setLoading(true)
-      await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
-      GoogleSignin.configure({
-        iosClientId: '979514312077-9pfv6i8rb2nj63qtfanq155qde3mfisc.apps.googleusercontent.com',
-      })
-      await GoogleSignin.hasPlayServices()
-      const result = await GoogleSignin.signIn()
-
-      if (result.type === 'cancelled' || result.data === null) {
-        setLoading(false)
-        return
-      }
-
-      const user = result.data?.user || result.user || {}
-      const firstName = user.givenName || user.name || user.displayName || 'User'
-      const email = user.email || ''
-      const photo = user.photo || user.photoURL || null
-
-      await AsyncStorage.setItem('user-name', firstName)
-      await AsyncStorage.setItem('user-email', email)
-      await AsyncStorage.setItem('login-type', 'google')
-      if (photo) {
-        await AsyncStorage.setItem('google-photo', photo)
-        await AsyncStorage.setItem('avatar-uri', photo)
-        await AsyncStorage.setItem('avatar-type', 'custom')
-      }
-
-      await finishLogin(firstName, 'google')
-    } catch (e) {
-      if (e.code === statusCodes?.SIGN_IN_CANCELLED) {
-        setLoading(false)
-        return
-      } else if (e.code === statusCodes?.IN_PROGRESS) {
-        Alert.alert('Error', 'Sign in already in progress')
-      } else {
-        Alert.alert('Error', 'Google login failed: ' + e.message)
+        Alert.alert('Error', 'Apple login failed. Try Continue as guest.')
       }
     }
     setLoading(false)
@@ -140,10 +80,9 @@ export default function LoginScreen({ onLogin }) {
     try {
       setLoading(true)
       await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
-      const firstName = 'Guest'
-      await AsyncStorage.setItem('user-name', firstName)
+      await AsyncStorage.setItem('user-name', 'Guest')
       await AsyncStorage.setItem('login-type', 'guest')
-      await finishLogin(firstName, 'guest')
+      await finishLogin('Guest', 'guest')
     } catch (e) {
       Alert.alert('Error', 'Could not continue as guest.')
     }
@@ -151,75 +90,54 @@ export default function LoginScreen({ onLogin }) {
   }
 
   return (
-    <View style={{ flex: 1 }}>
-      <Image
-        source={require('../../assets/wallpaper.png')}
-        style={StyleSheet.absoluteFillObject}
-        resizeMode='cover'
-      />
-      <View style={[StyleSheet.absoluteFillObject, { backgroundColor: 'rgba(15, 76, 100, 0.45)' }]} />
-
-      <SafeAreaView style={styles.safe}>
-        <View style={styles.logoSection}>
-          <LinearGradient
-            colors={['#c8956d', '#8b5a3c']}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.logoMark}
-          >
+    <View style={styles.root}>
+      <SafeAreaView style={styles.safe} edges={['left', 'right', 'bottom']}>
+        <View style={styles.hero}>
+          <View style={styles.logoMark}>
             <Text style={styles.logoIcon}>✦</Text>
-          </LinearGradient>
+          </View>
           <Text style={styles.appName}>CLARITY</Text>
-          <Text style={styles.tagline}>Your daily mental clarity coach</Text>
+          <Text style={styles.tagline}>CLAIRTYAPP_V2 · opaque login</Text>
         </View>
 
-        <View style={styles.buttons}>
-          <TouchableOpacity
-            onPress={handleAppleLogin}
-            style={styles.whitePillBtn}
-            activeOpacity={0.85}
-            disabled={loading}
-          >
-            <FontAwesome name='apple' size={22} color='#000' />
-            <Text style={styles.btnText}>Continue with Apple</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            onPress={handleGoogleLogin}
-            style={[styles.whitePillBtn, loading && { opacity: 0.7 }]}
-            activeOpacity={0.85}
-            disabled={loading}
-          >
-            <Text style={styles.googleIcon}>G</Text>
-            <Text style={styles.btnText}>
-              {loading ? 'Signing in...' : 'Continue with Google'}
-            </Text>
-          </TouchableOpacity>
-
+        <View style={styles.panel}>
           <TouchableOpacity
             onPress={handleGuestLogin}
-            style={[styles.whitePillBtn, { backgroundColor: 'rgba(255,255,255,0.9)' }]}
+            style={[styles.btn, styles.btnGuest]}
             activeOpacity={0.85}
             disabled={loading}
           >
-            <Text style={styles.btnText}>Continue as guest</Text>
-          </TouchableOpacity>
-          {isExpoGo ? (
-            <Text style={{ color: 'rgba(255,255,255,0.55)', fontSize: 11, textAlign: 'center', marginTop: 4 }}>
-              Expo Go · Google Sign-In needs a dev build
+            <Text style={styles.btnGuestText}>
+              {loading ? 'Starting…' : 'Continue as guest'}
             </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            onPress={handleAppleLogin}
+            style={[styles.btn, styles.btnApple]}
+            activeOpacity={0.85}
+            disabled={loading}
+          >
+            <Text style={styles.btnAppleText}>Continue with Apple</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            onPress={() =>
+              Alert.alert(
+                'Needs a development build',
+                'Google Sign-In is not available in Expo Go. Use Continue as guest.'
+              )
+            }
+            style={[styles.btn, styles.btnMuted]}
+            activeOpacity={0.85}
+            disabled={loading}
+          >
+            <Text style={styles.btnMutedText}>Continue with Google (dev build)</Text>
+          </TouchableOpacity>
+
+          {isExpoGo ? (
+            <Text style={styles.hint}>Expo Go · guest is the fastest path</Text>
           ) : null}
-
-          <Text style={styles.terms}>
-            By tapping Continue or logging into an existing Clarity{'\n'}
-            account, you agree to our <Text style={styles.link}>Terms</Text> and acknowledge that{'\n'}
-            you have read our <Text style={styles.link}>Privacy Policy</Text>, which explains how{'\n'}
-            to opt out of offers and promos.
-          </Text>
-
-          <Text style={styles.loginPrompt}>
-            Have an account? <Text style={styles.link}>Log In</Text>
-          </Text>
         </View>
       </SafeAreaView>
     </View>
@@ -227,60 +145,87 @@ export default function LoginScreen({ onLogin }) {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, paddingHorizontal: 28, justifyContent: 'space-between' },
-  logoSection: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingTop: 40 },
+  root: {
+    flex: 1,
+    backgroundColor: '#12121a',
+    paddingTop: 52,
+  },
+  safe: {
+    flex: 1,
+    paddingHorizontal: 24,
+    justifyContent: 'space-between',
+  },
+  hero: {
+    alignItems: 'center',
+    paddingTop: 48,
+  },
   logoMark: {
-    width: 90,
-    height: 90,
+    width: 88,
+    height: 88,
     borderRadius: 22,
+    backgroundColor: '#7c3aed',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 24,
-    shadowColor: '#8b5a3c',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.4,
-    shadowRadius: 12,
+    marginBottom: 20,
   },
-  logoIcon: { fontSize: 38, color: '#fff' },
+  logoIcon: { fontSize: 36, color: '#fff', fontWeight: '700' },
   appName: {
     fontSize: 32,
-    fontWeight: '700',
-    letterSpacing: 8,
+    fontWeight: '800',
+    letterSpacing: 6,
     color: '#fff',
-    marginBottom: 10,
-    textShadowColor: 'rgba(0,0,0,0.3)',
-    textShadowOffset: { width: 0, height: 2 },
-    textShadowRadius: 4,
+    marginBottom: 8,
   },
-  tagline: { fontSize: 15, color: 'rgba(255,255,255,0.9)', fontWeight: '500' },
-  buttons: { paddingBottom: 30 },
-  whitePillBtn: {
-    flexDirection: 'row',
+  tagline: {
+    fontSize: 13,
+    color: '#c4b5fd',
+    fontWeight: '700',
+  },
+  panel: {
+    backgroundColor: '#1c1c28',
+    borderRadius: 24,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.18)',
+    padding: 20,
+    marginBottom: 28,
+    gap: 12,
+  },
+  btn: {
+    height: 56,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 10,
+  },
+  btnGuest: {
+    backgroundColor: '#a78bfa',
+  },
+  btnGuestText: {
+    color: '#0a0a12',
+    fontSize: 17,
+    fontWeight: '800',
+  },
+  btnApple: {
     backgroundColor: '#fff',
-    borderRadius: 30,
-    height: 56,
-    marginBottom: 12
   },
-  googleIcon: { fontSize: 22, fontWeight: '700', color: '#4285f4' },
-  btnText: { fontSize: 16, fontWeight: '600', color: '#000' },
-  terms: {
-    fontSize: 12,
-    color: 'rgba(255,255,255,0.85)',
-    textAlign: 'center',
-    lineHeight: 18,
-    marginTop: 16,
-    marginBottom: 12,
+  btnAppleText: {
+    color: '#000',
+    fontSize: 16,
+    fontWeight: '700',
   },
-  link: {
-    textDecorationLine: 'underline',
+  btnMuted: {
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.2)',
+  },
+  btnMutedText: {
+    color: 'rgba(255,255,255,0.75)',
+    fontSize: 14,
     fontWeight: '600',
   },
-  loginPrompt: {
-    fontSize: 13,
-    color: 'rgba(255,255,255,0.9)',
+  hint: {
+    color: 'rgba(255,255,255,0.5)',
+    fontSize: 11,
     textAlign: 'center',
+    marginTop: 4,
   },
 })

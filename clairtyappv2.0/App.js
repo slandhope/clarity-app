@@ -228,6 +228,7 @@ function App() {
       : require('./assets/wallpaper.png')
 
   if (showOnboarding) {
+    console.log('[CLAIRTYAPP_V2] phase=onboarding')
     return shell(
       <OnboardingScreen onDone={() => setShowOnboarding(false)} />,
       'phase=onboarding'
@@ -235,6 +236,7 @@ function App() {
   }
 
   if (showLogin) {
+    console.log('[CLAIRTYAPP_V2] phase=login — opaque LoginScreen')
     return shell(
       <LoginScreen
         onLogin={(name) => {

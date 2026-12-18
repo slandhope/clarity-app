@@ -50,4 +50,8 @@ If you only see `Loading habits` / `synced to server!` and **no** `[CLAIRTYAPP_V
 
 ## Expected phone UI
 
-Bright **red** strip: `CLAIRTYAPP_V2_UI · HOME solid (not WaifuStage)`, then opaque dark Home with CLARITY header, solid cards, bottom tabs — **not** empty wallpaper + gear.
+1. Red strip `phase=onboarding` → solid **Get started →**  
+2. Red strip `phase=login` → solid panel with purple **Continue as guest** (and Apple) — **not** wallpaper-only + gear  
+3. Red strip + `HOME solid` → opaque dark Home with cards/tabs  
+
+Metro on login: `[CLAIRTYAPP_V2] phase=login — opaque LoginScreen` and `LoginScreen mounted (opaque solid)`.
