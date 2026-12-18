@@ -9,7 +9,7 @@ The Expo phone app (**ClairtyApp V2** at `~/clairtyappv2.0`, or [clarity-fresh](
 | Variable | Required | Purpose |
 | --- | --- | --- |
 | `ANTHROPIC_API_KEY` | **Yes** for chat / agents | Anthropic API key (`sk-ant-...`) from https://console.anthropic.com |
-| `ANTHROPIC_MODEL` | No | Default `claude-sonnet-4-20250514` |
+| `ANTHROPIC_MODEL` | No | Default `claude-sonnet-5-5` |
 | `DATABASE_URL` | No for chat-only; **yes** for sync / goals / cron | Postgres connection string |
 | `DATABASE_SSL` | No | Set `false` for local Postgres (auto-disabled for `localhost`) |
 | `PORT` | No | Default `3000` |
@@ -41,7 +41,7 @@ Smoke-check:
 
 ```bash
 curl -s http://127.0.0.1:3000/api/health
-# {"ok":true,"anthropic":true,"database":false,"model":"claude-sonnet-4-20250514"}
+# {"ok":true,"anthropic":true,"database":false,"model":"claude-sonnet-5-5"}
 ```
 
 Optional Postgres (sync / goals / morning–evening–weekly agents):
@@ -184,7 +184,7 @@ Open SG **80/443**; you can remove public **3000** after nginx works.
 | Name | Where | Notes |
 | --- | --- | --- |
 | `ANTHROPIC_API_KEY` | `/home/ec2-user/clarity-app/.env` | Required. Never commit. |
-| `ANTHROPIC_MODEL` | optional in `.env` | Default `claude-sonnet-4-20250514` |
+| `ANTHROPIC_MODEL` | optional in `.env` | Default `claude-sonnet-5-5` |
 | `DATABASE_URL` | optional in `.env` | Sync / goals / cron; omit for chat-only |
 | `PORT` / `HOST` | optional | Defaults `3000` / `0.0.0.0` |
 
@@ -199,6 +199,16 @@ export const API_URL = 'http://PUBLIC_IP:3000';
 ```
 
 Restart Metro. Prefer HTTPS for physical devices / production.
+
+**Coach always says “I'm here to help with your mental clarity journey!”**  
+That string is a client fallback in ClairtyApp V2 `src/screens/CoachScreen.js` when `json.content?.[0]?.text` is missing (e.g. API returned `{ "error": "model … retired" }`). Health can still be `ok` while chat fails. Fix the model / pull this branch, then:
+
+```bash
+curl -sS -X POST http://PUBLIC_IP:3000/api/chat \
+  -H 'Content-Type: application/json' \
+  -d '{"system":"You are Clarity.","messages":[{"role":"user","content":"Say hello in 5 words"}]}'
+# expect: {"content":[{"type":"text","text":"..."}]}
+```
 
 ### Cost caveats (ballpark)
 

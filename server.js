@@ -31,7 +31,8 @@ const { Pool } = pkg;
 const app = express();
 const PORT = process.env.PORT || 3000;
 const HOST = process.env.HOST || "0.0.0.0";
-const ANTHROPIC_MODEL = process.env.ANTHROPIC_MODEL || "claude-sonnet-4-20250514";
+// Default must be a current Claude API alias (claude-sonnet-4-20250514 retired 2026-06-15).
+const ANTHROPIC_MODEL = process.env.ANTHROPIC_MODEL || "claude-sonnet-5-5";
 const expo = new Expo();
 
 app.use(express.json({ limit: "1mb" }));

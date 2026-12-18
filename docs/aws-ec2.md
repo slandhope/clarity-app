@@ -117,7 +117,29 @@ export const API_URL = 'https://api.YOURDOMAIN.com'
 | --- | --- |
 | `ANTHROPIC_API_KEY` | Yes |
 | `DATABASE_URL` | No (chat-only) |
-| `ANTHROPIC_MODEL` | No |
+| `ANTHROPIC_MODEL` | No (default `claude-sonnet-5-5`; older IDs like `claude-sonnet-4-20250514` are retired) |
+
+## Coach shows the same generic reply?
+
+Expo `CoachScreen` does `json.content?.[0]?.text || "I'm here to help with your mental clarity journey!"`.  
+If `/api/chat` returns `{ "error": "..." }` (e.g. retired model), every prompt gets that fallback.
+
+```bash
+# From Mac — should return content[0].text, not error:
+curl -sS -X POST http://PUBLIC_IP:3000/api/chat \
+  -H 'Content-Type: application/json' \
+  -d '{"system":"You are Clarity. Reply in one short sentence.","messages":[{"role":"user","content":"Say hello"}]}'
+```
+
+On EC2, set a current model and restart:
+
+```bash
+cd ~/clarity-app
+grep -q '^ANTHROPIC_MODEL=' .env \
+  && sed -i 's/^ANTHROPIC_MODEL=.*/ANTHROPIC_MODEL=claude-sonnet-5-5/' .env \
+  || echo 'ANTHROPIC_MODEL=claude-sonnet-5-5' >> .env
+pm2 restart clarity-api || (pkill -f 'node server.js'; npm start)
+```
 
 ## Cost caveats
 - EC2 instance hours (stop/terminate when unused)
