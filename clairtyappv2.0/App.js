@@ -8,12 +8,11 @@ import { registerRootComponent } from 'expo'
 import * as Haptics from 'expo-haptics'
 import { StatusBar } from 'expo-status-bar'
 import { useEffect, useState } from 'react'
-import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 
-import DebugStrip from './src/components/DebugStrip'
 import ErrorBoundary from './src/components/ErrorBoundary'
 import { useClarityData } from './src/hooks/useClarityData'
 import { useFitnessData } from './src/hooks/useFitnessData'
@@ -26,8 +25,6 @@ import AwardsListScreen from './src/screens/AwardsListScreen'
 import CoachScreen from './src/screens/CoachScreen'
 import FitnessScreen from './src/screens/FitnessScreen'
 import HomeScreen from './src/screens/HomeScreen'
-import LoginScreen from './src/screens/LoginScreen'
-import OnboardingScreen from './src/screens/OnboardingScreen'
 import PremiumScreen from './src/screens/PremiumScreen'
 import SettingsScreen from './src/screens/SettingsScreen'
 import StatsScreen from './src/screens/StatsScreen'
@@ -44,6 +41,80 @@ const TABS = [
   { name: 'Stats', icon: 'bar-chart-2' },
   { name: 'Premium', icon: 'star' },
 ]
+
+/**
+ * Inline opaque gate — NOT LoginScreen.js, NOT wallpaper, NOT gear.
+ * If Metro logs "InlineLoginGate" but phone still shows wallpaper+gear, Expo Go is not this bundle.
+ */
+function InlineLoginGate({ onDone }) {
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    console.log('[CLAIRTYAPP_V2] InlineLoginGate mounted (opaque, no wallpaper)')
+    const t = setTimeout(() => {
+      console.log('[CLAIRTYAPP_V2] auto guest escape after 2s')
+      finishGuest()
+    }, 2000)
+    return () => clearTimeout(t)
+  }, [])
+
+  const finishGuest = async () => {
+    if (busy) return
+    setBusy(true)
+    try {
+      await AsyncStorage.setItem('onboarding-done', 'yes')
+      await AsyncStorage.setItem('login-type', 'guest')
+      await AsyncStorage.setItem('user-name', 'Guest')
+      console.log('[CLAIRTYAPP_V2] guest login written — entering tabs')
+      onDone('Guest')
+    } catch (e) {
+      console.warn('[CLAIRTYAPP_V2] guest login failed', e?.message)
+      setBusy(false)
+    }
+  }
+
+  return (
+    <View style={gateStyles.root} pointerEvents='box-none'>
+      <View style={gateStyles.strip}>
+        <Text style={gateStyles.stripText}>CLAIRTYAPP_V2_UI · phase=login INLINE</Text>
+      </View>
+      <View style={gateStyles.body}>
+        <Text style={gateStyles.title}>CLARITY</Text>
+        <Text style={gateStyles.sub}>Opaque login gate — no wallpaper / no gear</Text>
+        <TouchableOpacity
+          style={gateStyles.btn}
+          activeOpacity={0.85}
+          disabled={busy}
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {})
+            finishGuest()
+          }}
+        >
+          <Text style={gateStyles.btnText}>{busy ? 'Entering…' : 'Continue as guest'}</Text>
+        </TouchableOpacity>
+        <Text style={gateStyles.hint}>Auto-continues as guest in 2s</Text>
+      </View>
+    </View>
+  )
+}
+
+const gateStyles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: '#12121a' },
+  strip: { backgroundColor: '#dc2626', paddingTop: 54, paddingBottom: 10, paddingHorizontal: 12 },
+  stripText: { color: '#fff', fontWeight: '800', fontSize: 12, textAlign: 'center' },
+  body: { flex: 1, justifyContent: 'center', paddingHorizontal: 28, gap: 16 },
+  title: { color: '#fff', fontSize: 36, fontWeight: '800', letterSpacing: 6, textAlign: 'center' },
+  sub: { color: '#c4b5fd', fontSize: 14, fontWeight: '700', textAlign: 'center', marginBottom: 12 },
+  btn: {
+    height: 58,
+    borderRadius: 16,
+    backgroundColor: '#a78bfa',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  btnText: { color: '#0a0a12', fontSize: 18, fontWeight: '800' },
+  hint: { color: 'rgba(255,255,255,0.45)', fontSize: 12, textAlign: 'center' },
+})
 
 function TabItem({ route, focused, onPress }) {
   const scale = useSharedValue(1)
@@ -74,7 +145,6 @@ function TabItem({ route, focused, onPress }) {
 }
 
 function SolidTabBar({ state, navigation }) {
-  // Solid bar only — expo-glass-effect can render empty in Expo Go
   return (
     <View style={styles.tabContainer} pointerEvents="box-none">
       <View style={[styles.tabWrap, styles.tabWrapSolid]}>
@@ -118,10 +188,9 @@ function App() {
   const theme = useThemeProvider()
   const profile = useProfile()
   const wallpaper = useWallpaper()
-  const [showOnboarding, setShowOnboarding] = useState(true)
+  // Skip onboarding carousel — go straight to login gate / tabs
   const [showLogin, setShowLogin] = useState(true)
   const [bootReady, setBootReady] = useState(false)
-  const [phaseHint, setPhaseHint] = useState('boot')
 
   const { steps } = useFitnessData(data.toggleHabit, data.todayHabits)
 
@@ -164,12 +233,10 @@ function App() {
     }, 4000)
     ;(async () => {
       try {
-        const [onboarding, loginType] = await Promise.all([
-          AsyncStorage.getItem('onboarding-done'),
-          AsyncStorage.getItem('login-type'),
-        ])
+        // Always mark onboarding done so we never sit on a blank carousel
+        await AsyncStorage.setItem('onboarding-done', 'yes')
+        const loginType = await AsyncStorage.getItem('login-type')
         if (cancelled) return
-        if (onboarding === 'yes') setShowOnboarding(false)
         if (loginType === 'apple' || loginType === 'google' || loginType === 'guest') {
           setShowLogin(false)
         }
@@ -185,96 +252,79 @@ function App() {
     }
   }, [])
 
-  useEffect(() => {
-    if (!data.loaded || !bootReady) setPhaseHint('loading')
-    else if (showOnboarding) setPhaseHint('onboarding')
-    else if (showLogin) setPhaseHint('login')
-    else setPhaseHint('tabs')
-  }, [data.loaded, bootReady, showOnboarding, showLogin])
+  // LOADING — opaque only, no wallpaper
+  if (!data.loaded || !bootReady) {
+    return (
+      <GestureHandlerRootView style={{ flex: 1, backgroundColor: '#12121a' }}>
+        <View style={{ flex: 1, backgroundColor: '#12121a', alignItems: 'center', justifyContent: 'center', paddingTop: 40 }}>
+          <View style={{ backgroundColor: '#dc2626', position: 'absolute', top: 0, left: 0, right: 0, paddingTop: 54, paddingBottom: 10 }}>
+            <Text style={{ color: '#fff', fontWeight: '800', textAlign: 'center', fontSize: 12 }}>CLAIRTYAPP_V2_UI · phase=loading</Text>
+          </View>
+          <Text style={{ color: 'rgba(255,255,255,0.7)' }}>CLAIRTYAPP_V2 loading…</Text>
+        </View>
+      </GestureHandlerRootView>
+    )
+  }
 
-  const shell = (child, stripLabel) => (
-    <GestureHandlerRootView style={{ flex: 1 }}>
+  // LOGIN — ONLY InlineLoginGate. No Image, no gear, no LoginScreen.js, no shell wallpaper.
+  if (showLogin) {
+    console.log('[CLAIRTYAPP_V2] phase=login — rendering InlineLoginGate only')
+    return (
+      <GestureHandlerRootView style={{ flex: 1, backgroundColor: '#12121a' }}>
+        <SafeAreaProvider>
+          <StatusBar style='light' />
+          <ErrorBoundary>
+            <InlineLoginGate
+              onDone={(name) => {
+                AsyncStorage.setItem('user-name', name)
+                profile.reloadProfile()
+                setShowLogin(false)
+              }}
+            />
+          </ErrorBoundary>
+        </SafeAreaProvider>
+      </GestureHandlerRootView>
+    )
+  }
+
+  // TABS — solid scenes; no full-bleed wallpaper (prevents blank cover)
+  console.log('[CLAIRTYAPP_V2] rendering tabs shell (no wallpaper layer)')
+  return (
+    <GestureHandlerRootView style={{ flex: 1, backgroundColor: '#12121a' }}>
       <ThemeContext.Provider value={theme}>
         <SafeAreaProvider>
           <StatusBar style='light' />
           <ErrorBoundary>
-            <View style={{ flex: 1 }}>
-              <DebugStrip label={stripLabel} />
-              {child}
+            <View style={{ flex: 1, backgroundColor: '#12121a' }}>
+              <View style={{ backgroundColor: '#dc2626', paddingTop: 54, paddingBottom: 8, zIndex: 9999 }}>
+                <Text style={{ color: '#fff', fontWeight: '800', fontSize: 12, textAlign: 'center' }}>
+                  CLAIRTYAPP_V2_UI · phase=tabs
+                </Text>
+              </View>
+              <NavigationContainer>
+                <Stack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#12121a', flex: 1 } }}>
+                  <Stack.Screen name='Tabs'>
+                    {() => <TabNavigator data={data} profile={profile} wallpaper={wallpaper} />}
+                  </Stack.Screen>
+                  <Stack.Screen name='AnalyticsDetail' options={{ gestureEnabled: true, animation: 'slide_from_bottom' }}>
+                    {(props) => <AnalyticsDetailScreen {...props} data={data} wallpaper={wallpaper} />}
+                  </Stack.Screen>
+                  <Stack.Screen name='AwardsList' options={{ gestureEnabled: true, animation: 'slide_from_right' }}>
+                    {(props) => <AwardsListScreen {...props} />}
+                  </Stack.Screen>
+                  <Stack.Screen name='Settings' options={{ gestureEnabled: true, animation: 'slide_from_right', contentStyle: { backgroundColor: '#09090b' } }}>
+                    {() => <SettingsScreen profile={profile} wallpaper={wallpaper} onLogout={() => setShowLogin(true)} />}
+                  </Stack.Screen>
+                  <Stack.Screen name='Fitness' options={{ gestureEnabled: true, animation: 'slide_from_right' }}>
+                    {() => <FitnessScreen data={data} />}
+                  </Stack.Screen>
+                </Stack.Navigator>
+              </NavigationContainer>
             </View>
           </ErrorBoundary>
         </SafeAreaProvider>
       </ThemeContext.Provider>
     </GestureHandlerRootView>
-  )
-
-  if (!data.loaded || !bootReady) {
-    return shell(
-      <View style={{ flex: 1, backgroundColor: '#0a0a1a', alignItems: 'center', justifyContent: 'center' }}>
-        <Text style={{ color: 'rgba(255,255,255,0.7)' }}>CLAIRTYAPP_V2 loading…</Text>
-        <Text style={{ color: 'rgba(255,255,255,0.4)', marginTop: 8, fontSize: 12 }}>
-          data.loaded={String(data.loaded)} bootReady={String(bootReady)}
-        </Text>
-      </View>,
-      `phase=loading · ${phaseHint}`
-    )
-  }
-
-  const { currentWallpaper } = wallpaper
-  const wallpaperSource = currentWallpaper?.isLocal
-    ? require('./assets/wallpaper.png')
-    : currentWallpaper?.uri
-      ? { uri: currentWallpaper.uri }
-      : require('./assets/wallpaper.png')
-
-  if (showOnboarding) {
-    console.log('[CLAIRTYAPP_V2] phase=onboarding')
-    return shell(
-      <OnboardingScreen onDone={() => setShowOnboarding(false)} />,
-      'phase=onboarding'
-    )
-  }
-
-  if (showLogin) {
-    console.log('[CLAIRTYAPP_V2] phase=login — opaque LoginScreen')
-    return shell(
-      <LoginScreen
-        onLogin={(name) => {
-          AsyncStorage.setItem('user-name', name)
-          profile.reloadProfile()
-          setShowLogin(false)
-        }}
-      />,
-      'phase=login'
-    )
-  }
-
-  console.log('[CLAIRTYAPP_V2] rendering tabs shell')
-  return shell(
-    <View style={{ flex: 1, backgroundColor: '#12121a' }}>
-      {/* Wallpaper stays UNDER opaque scenes — never covers Home UI */}
-      <Image source={wallpaperSource} style={[StyleSheet.absoluteFillObject, { zIndex: 0, opacity: 0.35 }]} resizeMode='cover' />
-      <NavigationContainer>
-        <Stack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#12121a', flex: 1 } }}>
-          <Stack.Screen name='Tabs'>
-            {() => <TabNavigator data={data} profile={profile} wallpaper={wallpaper} />}
-          </Stack.Screen>
-          <Stack.Screen name='AnalyticsDetail' options={{ gestureEnabled: true, animation: 'slide_from_bottom' }}>
-            {(props) => <AnalyticsDetailScreen {...props} data={data} wallpaper={wallpaper} />}
-          </Stack.Screen>
-          <Stack.Screen name='AwardsList' options={{ gestureEnabled: true, animation: 'slide_from_right' }}>
-            {(props) => <AwardsListScreen {...props} />}
-          </Stack.Screen>
-          <Stack.Screen name='Settings' options={{ gestureEnabled: true, animation: 'slide_from_right', contentStyle: { backgroundColor: '#09090b' } }}>
-            {() => <SettingsScreen profile={profile} wallpaper={wallpaper} onLogout={() => setShowLogin(true)} />}
-          </Stack.Screen>
-          <Stack.Screen name='Fitness' options={{ gestureEnabled: true, animation: 'slide_from_right' }}>
-            {() => <FitnessScreen data={data} />}
-          </Stack.Screen>
-        </Stack.Navigator>
-      </NavigationContainer>
-    </View>,
-    'phase=tabs (Home should show second strip)'
   )
 }
 

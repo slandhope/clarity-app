@@ -42,16 +42,22 @@ npx expo start --go -c
 
 ```
 [CLAIRTYAPP_V2] App.js module evaluated — expect solid Home, not WaifuStage
-[CLAIRTYAPP_V2] rendering tabs shell
+[CLAIRTYAPP_V2] phase=login — rendering InlineLoginGate only
+[CLAIRTYAPP_V2] InlineLoginGate mounted (opaque, no wallpaper)
+```
+
+Then either tap guest or wait 2s:
+
+```
+[CLAIRTYAPP_V2] auto guest escape after 2s
+[CLAIRTYAPP_V2] guest login written — entering tabs
 [CLAIRTYAPP_V2] Home solid-dashboard mounted (not WaifuStage)
 ```
 
-If you only see `Loading habits` / `synced to server!` and **no** `[CLAIRTYAPP_V2]` lines → Expo Go is still running Asuka, not this bundle.
+**Paste Metro lines containing `LoginScreen` or `InlineLoginGate`.**  
+If you see `phase=login` on the red strip but **no** `InlineLoginGate mounted` in Metro → wrong/cached bundle.
 
 ## Expected phone UI
 
-1. Red strip `phase=onboarding` → solid **Get started →**  
-2. Red strip `phase=login` → solid panel with purple **Continue as guest** (and Apple) — **not** wallpaper-only + gear  
-3. Red strip + `HOME solid` → opaque dark Home with cards/tabs  
-
-Metro on login: `[CLAIRTYAPP_V2] phase=login — opaque LoginScreen` and `LoginScreen mounted (opaque solid)`.
+1. Red strip `phase=login INLINE` + purple **Continue as guest** on solid dark (auto-enters in 2s)  
+2. Then `phase=tabs` / Home solid cards — **never** wallpaper + gear at login
