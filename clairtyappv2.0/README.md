@@ -4,18 +4,24 @@ Mental clarity coach for iOS/Android via **Expo Go (SDK 58)**.
 
 This is the Clarity app **before** Asuka / Live2D / WaifuStage (`clarity-fresh` commit `e7cc610`), upgraded to Expo SDK 58 and made Expo Go–safe.
 
-## Run on Mac
+## Run on Mac (only from ~/clairtyappv2.0)
 
-```bash
+Do **not** start Expo from `clarity-fresh` / Asuka — that Home is wallpaper + gear (`WaifuStage`) and looks “blank.”
+
+```zsh
+cd ~/clairtyappv2.0
+pwd
+grep -q CLAIRTYAPP_V2_UI src/screens/HomeScreen.js && echo OK: v2 || echo FAIL
+! grep -qE 'WaifuStage|AsukaLive2D' src/screens/HomeScreen.js App.js && echo OK: no Asuka || echo FAIL
 npm install
-# optional secrets (gitignored):
-cp src/secrets.js.example src/secrets.js   # if present; otherwise create empty exports
+test -f src/secrets.js || printf "export const GROQ_API_KEY='';\nexport const ELEVENLABS_API_KEY='';\nexport const VOICE_ID='';\n" > src/secrets.js
+rm -rf .expo node_modules/.cache
 npx expo start --go -c
 ```
 
-Open in **Expo Go** on your phone (same Wi‑Fi, or use `--tunnel`).
+Open in **Expo Go** (same Wi‑Fi or `--tunnel`). Use **Continue as guest** or Apple.
 
-On the login screen use **Continue with Apple** or **Continue as guest** (Google Sign-In needs a custom native build).
+Metro must log: `[CLAIRTYAPP_V2] Home solid-dashboard mounted (not WaifuStage)`.
 
 ## What you should see when it works
 

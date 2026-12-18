@@ -1,35 +1,29 @@
-# Refresh ~/clairtyappv2.0 + diagnose blank Expo Go
+# clairtyappv2.0 — must run THIS tree (not clarity-fresh / Asuka)
 
-## 1) One-line Mac check (must print OK)
+Wallpaper + blue settings gear only = **Asuka `WaifuStage` Home** (`clarity-fresh`).  
+That Home still logs `Loading habits` / `synced to server!` — those logs do **not** prove you are on v2.
 
-```zsh
-grep -q CLAIRTYAPP_V2_UI ~/clairtyappv2.0/src/screens/HomeScreen.js && echo OK: glass-fix present || echo MISSING: re-extract tarball
-```
+v2 Home has **solid cards + red DebugStrip + `CLAIRTYAPP_V2_UI`**. No `WaifuStage`.
 
-If **MISSING**, re-extract below. If **OK** but phone still blank → cache / crash (sections 2–3).
-
-## 2) Force-clear Expo Go + Metro cache
-
-On the Mac (project dir):
+## Foolproof Mac check (run before every start)
 
 ```zsh
-cd ~/clairtyappv2.0
+cd ~/clairtyappv2.0 || { echo 'FAIL: ~/clairtyappv2.0 missing — re-extract tarball'; exit 1; }
+pwd
+# must print OK twice; FAIL means wrong tree
+grep -q CLAIRTYAPP_V2_UI src/screens/HomeScreen.js && echo OK: CLAIRTYAPP_V2_UI || echo FAIL: not v2 HomeScreen
+! grep -qE 'WaifuStage|AsukaLive2D' src/screens/HomeScreen.js App.js && echo OK: no WaifuStage/Asuka || echo FAIL: Asuka tree
+# start ONLY from this directory
 rm -rf .expo node_modules/.cache
 npx expo start --go -c
 ```
 
-On the phone:
+In Metro after open you must see:  
+`[CLAIRTYAPP_V2] Home solid-dashboard mounted (not WaifuStage)`  
 
-1. Force-quit **Expo Go**
-2. Expo Go → profile → clear cache / delete the Clarity project if listed
-3. Optional: Settings → Expo Go → Clear cache (iOS) or App info → Clear cache (Android)
-4. Rescan the QR from the fresh `expo start --go -c` terminal
+If you see wallpaper+gear and that log is **missing**, you started the wrong project (e.g. `~/clarity-fresh`).
 
-## 3) Paste Metro log (open → blank)
-
-In the Mac terminal running Expo, reproduce once (open project in Expo Go until blank), then copy **everything** from the first `› Metro waiting` / bundle line through the blank state — especially any red `ERROR` / `Invariant Violation` / `TurboModule` lines — and paste into chat.
-
-## 4) Re-extract latest tarball (zsh-safe)
+## Re-extract latest tarball (zsh-safe)
 
 ```zsh
 BASE='https://raw.githubusercontent.com/slandhope/clarity-app/cursor/clairtyapp-v2-9d11'
@@ -46,16 +40,10 @@ rm -rf .expo node_modules/.cache
 npx expo start --go -c
 ```
 
-## What you should see now
+## Phone
 
-A **red strip** at the top of every screen:
+Force-quit Expo Go → clear its cache / remove old Clarity project → rescan QR from the terminal that ran inside `~/clairtyappv2.0`.
 
-- `CLAIRTYAPP_V2_UI · phase=loading|onboarding|login|tabs`
-- On Home, a second strip: `CLAIRTYAPP_V2_UI · HOME mounted`
+## What success looks like
 
-| What you see | Meaning |
-|---|---|
-| No red strip at all | Old bundle still running — re-extract + `-c` + clear Expo Go |
-| Red strip + crash screen (`CLAIRTYAPP_V2 crash`) | Paste that error text |
-| Red `phase=login` + no buttons | Paste Metro log |
-| Red `HOME mounted` + cards | Fixed |
+Red strip `CLAIRTYAPP_V2_UI · …`, then Home with `HOME mounted`, CLARITY header, solid cards, bottom tabs — **not** empty wallpaper + gear.

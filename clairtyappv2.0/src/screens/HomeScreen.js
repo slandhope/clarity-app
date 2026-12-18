@@ -136,6 +136,11 @@ export default function HomeScreen({ data, profile, onSettingsPress, wallpaper }
   const { steps = 0 } = useFitnessData(toggleHabit, todayHabits)
   const realDistance = (steps * 0.76) / 1000
 
+  // Distinct from Asuka/WaifuStage — if Metro lacks this line, Expo is not serving clairtyappv2.0
+  useEffect(function () {
+    console.log('[CLAIRTYAPP_V2] Home solid-dashboard mounted (not WaifuStage)')
+  }, [])
+
   const [celebrating, setCelebrating] = useState(false)
   const [quote, setQuote] = useState({ quote: 'The secret of getting ahead is getting started.', author: 'Mark Twain' })
   const [showMood, setShowMood] = useState(false)
