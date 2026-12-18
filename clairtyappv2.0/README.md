@@ -6,11 +6,11 @@ This is the Clarity app **before** Asuka / Live2D / WaifuStage (`clarity-fresh` 
 
 ## Run on Mac (only from ~/clairtyappv2.0)
 
-Do **not** start Expo from `clarity-fresh` / Asuka — that Home is wallpaper + gear (`WaifuStage`) and looks “blank.”
+Do **not** start Expo from `clarity-fresh` / Asuka. This project is **ClairtyApp V2** (slug `clairtyapp-v2`) so Expo Go does not reuse the Asuka cache. Prefer the full re-extract block in `PUSH-TO-CLAIRTYAPP-V2.md`.
 
 ```zsh
-cd ~/clairtyappv2.0
-pwd
+pkill -f 'expo start' 2>/dev/null || true
+cd ~/clairtyappv2.0 && pwd
 grep -q CLAIRTYAPP_V2_UI src/screens/HomeScreen.js && echo OK: v2 || echo FAIL
 ! grep -qE 'WaifuStage|AsukaLive2D' src/screens/HomeScreen.js App.js && echo OK: no Asuka || echo FAIL
 npm install
@@ -19,9 +19,9 @@ rm -rf .expo node_modules/.cache
 npx expo start --go -c
 ```
 
-Open in **Expo Go** (same Wi‑Fi or `--tunnel`). Use **Continue as guest** or Apple.
+Delete old **Clarity** in Expo Go, open **ClairtyApp V2** QR, guest login.
 
-Metro must log: `[CLAIRTYAPP_V2] Home solid-dashboard mounted (not WaifuStage)`.
+Metro must show `[CLAIRTYAPP_V2] Home solid-dashboard mounted (not WaifuStage)`. Phone: red strip + solid cards (not wallpaper+gear).
 
 ## What you should see when it works
 

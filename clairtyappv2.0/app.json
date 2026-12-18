@@ -1,59 +1,33 @@
 {
   "expo": {
-    "name": "Clarity",
-    "slug": "clarity",
-    "version": "1.0.0",
+    "name": "ClairtyApp V2",
+    "slug": "clairtyapp-v2",
+    "version": "2.0.1",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
-    "backgroundColor": "#0a0a0f",
+    "backgroundColor": "#0a0a1a",
     "updates": {
-      "url": "https://u.expo.dev/c93d34f9-e72f-47e4-bef2-a4bc6467b5a9"
-    },
-    "runtimeVersion": {
-      "policy": "appVersion"
+      "enabled": false
     },
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.slandhope.clarity",
+      "bundleIdentifier": "com.slandhope.clairtyappv2",
       "infoPlist": {
         "NSHealthShareUsageDescription": "Clarity uses Apple Health to auto-track your habits like sleep, steps and exercise.",
         "NSHealthUpdateUsageDescription": "Clarity uses Apple Health to auto-track your habits.",
-        "ITSAppUsesNonExemptEncryption": false,
-        "CFBundleURLTypes": [
-          {
-            "CFBundleURLSchemes": [
-              "com.googleusercontent.apps.979514312077-9pfv6i8rb2nj63qtfanq155qde3mfisc"
-            ]
-          }
-        ]
+        "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#0a0a0f"
+        "backgroundColor": "#0a0a1a"
       },
-      "package": "com.slandhope.clarity"
+      "package": "com.slandhope.clairtyappv2"
     },
     "extra": {
-      "eas": {
-        "projectId": "c93d34f9-e72f-47e4-bef2-a4bc6467b5a9"
-      }
+      "clairtyappV2": true
     },
-    "owner": "slandhope",
     "plugins": [
-      [
-        "@kingstinct/react-native-healthkit",
-        {
-          "NSHealthShareUsageDescription": "Clarity uses Apple Health to auto-track your habits like sleep, steps and exercise.",
-          "NSHealthUpdateUsageDescription": "Clarity uses Apple Health to auto-track your habits."
-        }
-      ],
-      [
-        "@react-native-google-signin/google-signin",
-        {
-          "iosUrlScheme": "com.googleusercontent.apps.979514312077-9pfv6i8rb2nj63qtfanq155qde3mfisc"
-        }
-      ],
       "expo-font",
       "expo-image",
       "expo-splash-screen",

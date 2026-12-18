@@ -33,6 +33,7 @@ import SettingsScreen from './src/screens/SettingsScreen'
 import StatsScreen from './src/screens/StatsScreen'
 
 // CLAIRTYAPP_V2 — pre-Asuka Clarity, Expo SDK 58 / Expo Go safe
+console.log('[CLAIRTYAPP_V2] App.js module evaluated — expect solid Home, not WaifuStage')
 const Tab = createBottomTabNavigator()
 const Stack = createNativeStackNavigator()
 const RAILWAY_API = 'https://clarity-app-production-e136.up.railway.app'
@@ -96,7 +97,7 @@ function TabNavigator({ data, profile, wallpaper }) {
   return (
     <Tab.Navigator
       tabBar={(props) => <SolidTabBar {...props} />}
-      screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: 'transparent', flex: 1 } }}
+      screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: '#12121a', flex: 1 } }}
     >
       <Tab.Screen name='Home'>
         {({ navigation }) => (
@@ -246,12 +247,13 @@ function App() {
     )
   }
 
+  console.log('[CLAIRTYAPP_V2] rendering tabs shell')
   return shell(
-    <View style={{ flex: 1, backgroundColor: '#0a0a1a' }}>
-      <Image source={wallpaperSource} style={StyleSheet.absoluteFillObject} resizeMode='cover' />
-      <View style={[StyleSheet.absoluteFillObject, { backgroundColor: 'rgba(0,0,0,0.4)' }]} pointerEvents='none' />
+    <View style={{ flex: 1, backgroundColor: '#12121a' }}>
+      {/* Wallpaper stays UNDER opaque scenes — never covers Home UI */}
+      <Image source={wallpaperSource} style={[StyleSheet.absoluteFillObject, { zIndex: 0, opacity: 0.35 }]} resizeMode='cover' />
       <NavigationContainer>
-        <Stack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: 'transparent', flex: 1 } }}>
+        <Stack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#12121a', flex: 1 } }}>
           <Stack.Screen name='Tabs'>
             {() => <TabNavigator data={data} profile={profile} wallpaper={wallpaper} />}
           </Stack.Screen>

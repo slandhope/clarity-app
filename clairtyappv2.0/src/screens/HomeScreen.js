@@ -130,15 +130,17 @@ const FALLBACK_ACCENT = {
 }
 
 export default function HomeScreen({ data, profile, onSettingsPress, wallpaper }) {
+  // Sync log on every render — if Metro never shows this, Expo Go is NOT running this file
+  console.log('[CLAIRTYAPP_V2] Home solid-dashboard mounted (not WaifuStage)')
+
   const { todayHabits, streak, toggleHabit, history } = data
   const theme = useTheme()
   const accent = theme?.accent || FALLBACK_ACCENT
   const { steps = 0 } = useFitnessData(toggleHabit, todayHabits)
   const realDistance = (steps * 0.76) / 1000
 
-  // Distinct from Asuka/WaifuStage — if Metro lacks this line, Expo is not serving clairtyappv2.0
   useEffect(function () {
-    console.log('[CLAIRTYAPP_V2] Home solid-dashboard mounted (not WaifuStage)')
+    console.log('[CLAIRTYAPP_V2] Home useEffect confirm — solid dashboard active')
   }, [])
 
   const [celebrating, setCelebrating] = useState(false)
@@ -269,21 +271,22 @@ export default function HomeScreen({ data, profile, onSettingsPress, wallpaper }
     )
   }
 
-  const { currentWallpaper } = wallpaper || {}
+  // wallpaper prop kept for Settings compatibility — Home itself is opaque (no WaifuStage cover)
+  void wallpaper
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#0a0a1a' }}>
-      {/* CLAIRTYAPP_V2_UI — if this red strip shows, Home mounted */}
+    <View style={{ flex: 1, backgroundColor: '#12121a' }}>
+      {/* Hard-coded red strip — no SafeArea hook, cannot be covered by wallpaper */}
+      <View style={{ backgroundColor: '#dc2626', paddingTop: 54, paddingBottom: 10, paddingHorizontal: 12, zIndex: 9999 }}>
+        <Text style={{ color: '#fff', fontWeight: '800', fontSize: 12, textAlign: 'center' }}>
+          CLAIRTYAPP_V2_UI · HOME solid (not WaifuStage)
+        </Text>
+      </View>
       <DebugStrip label='HOME mounted' />
-      {currentWallpaper?.uri
-        ? <Image source={{ uri: currentWallpaper.uri }} style={StyleSheet.absoluteFillObject} resizeMode='cover' />
-        : <Image source={require('../../assets/wallpaper.png')} style={StyleSheet.absoluteFillObject} resizeMode='cover' />
-      }
-      <View style={[StyleSheet.absoluteFillObject, { backgroundColor: 'rgba(0,0,0,0.4)' }]} pointerEvents='none' />
 
-      <SafeAreaView style={{ flex: 1 }} edges={['top']}>
+      <SafeAreaView style={{ flex: 1, backgroundColor: '#12121a' }} edges={['top']}>
 
-        <View style={[styles.header, { marginTop: 28 }]}>
+        <View style={styles.header}>
           <View style={styles.logoRow}>
             <LinearGradient colors={accent.gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.logoMark}>
               <Feather name='star' size={14} color='#fff' />
@@ -291,14 +294,13 @@ export default function HomeScreen({ data, profile, onSettingsPress, wallpaper }
             <View>
               <Text style={styles.appName}>CLARITY</Text>
               <Text style={[styles.dateText, { color: accent.primary }]}>{getDate()}</Text>
-              {/* CLAIRTYAPP_V2_UI — visible confirm the glass-fix snapshot is loaded */}
               <Text style={{ color: '#a78bfa', fontSize: 10, fontWeight: '700', marginTop: 2 }}>CLAIRTYAPP_V2_UI</Text>
             </View>
           </View>
           <ProfileAvatar profile={profile} size={75} onPress={onSettingsPress} />
         </View>
 
-        <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <ScrollView style={{ flex: 1, backgroundColor: '#12121a' }} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
 
           <View style={styles.greetingRow}>
             <Text style={styles.greeting}>{getGreeting()},</Text>
