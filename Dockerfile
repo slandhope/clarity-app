@@ -1,4 +1,4 @@
-# Clarity Express API (Claude / Anthropic). App Runner / any container host.
+# Clarity Express API (Claude / Anthropic). Optional container image — EC2 docs use git+npm.
 FROM node:22-bookworm-slim
 
 WORKDIR /app

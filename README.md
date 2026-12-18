@@ -96,129 +96,121 @@ npm run build && ANTHROPIC_API_KEY=sk-ant-... npm start
 2. Variables: `ANTHROPIC_API_KEY` (required), `DATABASE_URL` (Postgres plugin, optional for chat-only)  
 3. Generate a public domain → set Expo `API_URL` to that HTTPS URL  
 
-## Deploy to AWS (App Runner) — recommended AWS path
+## Deploy to AWS EC2 (recommended AWS path)
 
-Today the app is a single Node/Express process (same shape as Railway). **AWS App Runner** is the lightest AWS match: HTTPS URL, no ALB/ECS/VPC to design. Skip Elastic Beanstalk and ECS/Fargate unless you already run them.
+App Runner is **not** accepting new users, so use a plain **EC2** VM: Node 20 + git clone + `.env` + `npm start` (or pm2). Railway remains an alternative via `railway.toml`. Full copy-paste guide: [`docs/aws-ec2.md`](docs/aws-ec2.md).
 
-This repo includes:
-- `apprunner.yaml` — source deploy from GitHub (Node 22)
-- `Dockerfile` — optional image deploy via ECR
+### 1) Launch instance (console)
 
-### Secrets / env (App Runner)
+1. EC2 → **Launch instance**
+2. AMI: **Amazon Linux 2023** (or Ubuntu 22.04/24.04)
+3. Type: `t3.micro` / `t3.small`
+4. Key pair: create/download `.pem`
+5. Security group inbound: **22** (your IP), plus **3000** (quick), or **80/443** if using nginx
+6. Copy the instance **Public IPv4**
+
+### 2) SSH + run API (Amazon Linux 2023)
+
+From your **Mac**:
+
+```bash
+chmod 400 ~/Downloads/clarity-ec2.pem
+ssh -i ~/Downloads/clarity-ec2.pem ec2-user@PUBLIC_IP
+```
+
+On the **instance** (copy-paste):
+
+```bash
+sudo dnf update -y
+sudo dnf install -y git
+curl -fsSL https://rpm.nodesource.com/setup_20.x | sudo bash -
+sudo dnf install -y nodejs
+node -v
+
+git clone https://github.com/slandhope/clarity-app.git
+cd clarity-app
+# Until merged: git checkout cursor/claude-api-server-7334
+
+cp .env.example .env
+nano .env    # ANTHROPIC_API_KEY=sk-ant-...   (never commit this file)
+
+npm install
+npm start    # listens on 0.0.0.0:3000
+```
+
+From your Mac:
+
+```bash
+curl -s http://PUBLIC_IP:3000/api/health
+```
+
+### 3) Stay up with pm2
+
+```bash
+sudo npm install -g pm2
+cd ~/clarity-app
+pm2 start server.js --name clarity-api
+pm2 save && pm2 startup
+# run the sudo command pm2 prints
+```
+
+### 4) Optional nginx → HTTPS
+
+```bash
+sudo dnf install -y nginx
+sudo tee /etc/nginx/conf.d/clarity.conf >/dev/null <<'EOF'
+server {
+  listen 80;
+  server_name _;
+  location / {
+    proxy_pass http://127.0.0.1:3000;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+  }
+}
+EOF
+sudo systemctl enable --now nginx
+# With a domain: sudo dnf install -y certbot python3-certbot-nginx
+# sudo certbot --nginx -d api.YOURDOMAIN.com
+```
+
+Open SG **80/443**; you can remove public **3000** after nginx works.
+
+**Ubuntu:** SSH as `ubuntu@PUBLIC_IP`, then `apt-get` + [NodeSource 20.x](https://github.com/nodesource/distributions) — same clone / `.env` / npm / pm2 steps. See [`docs/aws-ec2.md`](docs/aws-ec2.md).
+
+### Secrets / env on the instance
 
 | Name | Where | Notes |
 | --- | --- | --- |
-| `ANTHROPIC_API_KEY` | App Runner **runtime** env (mark secret) | Required. Never commit. |
-| `ANTHROPIC_MODEL` | Optional runtime env | Default in code: `claude-sonnet-4-20250514` |
-| `DATABASE_URL` | Optional runtime env | Needed for sync / goals / cron agents. Use RDS Postgres or keep unset for chat-only. |
-| `PORT` | Set by App Runner | Do not hardcode; server reads `process.env.PORT` |
+| `ANTHROPIC_API_KEY` | `/home/ec2-user/clarity-app/.env` | Required. Never commit. |
+| `ANTHROPIC_MODEL` | optional in `.env` | Default `claude-sonnet-4-20250514` |
+| `DATABASE_URL` | optional in `.env` | Sync / goals / cron; omit for chat-only |
+| `PORT` / `HOST` | optional | Defaults `3000` / `0.0.0.0` |
 
-### A) Console (simplest)
-
-1. Push/merge this branch so GitHub has `apprunner.yaml` (and optionally `Dockerfile`).
-2. AWS Console → **App Runner** → **Create service**.
-3. Source: **Source code repository** → connect GitHub → `slandhope/clarity-app` → branch with these files.
-4. Deployment settings: **Use a configuration file** → `apprunner.yaml`  
-   (Or “Use a Dockerfile” if you prefer the container path.)
-5. Service: name e.g. `clarity-api`, CPU/memory **0.25 vCPU / 0.5 GB** is enough to start.
-6. **Environment variables** → add `ANTHROPIC_API_KEY` as a secret. Optionally `DATABASE_URL`.
-7. Health check path: `/api/health` (HTTP).
-8. Create service → wait for **Running** → copy the default `https://….awsapprunner.com` URL.
-
-### B) CLI (Mac — you create the AWS resources)
-
-Prereqs: [AWS CLI v2](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html), `aws configure`. Connect GitHub to App Runner **once** in the console (App Runner → GitHub connections), then:
-
-```bash
-export AWS_REGION=us-east-1
-
-# List the GitHub connection ARN created in the console
-aws apprunner list-connections --region "$AWS_REGION"
-
-# Create service from this repo (uses apprunner.yaml). Replace CONNECTION_ARN + branch if needed.
-aws apprunner create-service --region "$AWS_REGION" --cli-input-json "{
-  \"ServiceName\": \"clarity-api\",
-  \"SourceConfiguration\": {
-    \"AuthenticationConfiguration\": {
-      \"ConnectionArn\": \"CONNECTION_ARN\"
-    },
-    \"AutoDeploymentsEnabled\": true,
-    \"CodeRepository\": {
-      \"RepositoryUrl\": \"https://github.com/slandhope/clarity-app\",
-      \"SourceCodeVersion\": { \"Type\": \"BRANCH\", \"Value\": \"main\" },
-      \"CodeConfiguration\": { \"ConfigurationSource\": \"REPOSITORY\" }
-    }
-  },
-  \"InstanceConfiguration\": { \"Cpu\": \"0.25 vCPU\", \"Memory\": \"0.5 GB\" },
-  \"HealthCheckConfiguration\": {
-    \"Protocol\": \"HTTP\",
-    \"Path\": \"/api/health\",
-    \"Interval\": 10,
-    \"Timeout\": 5,
-    \"HealthyThreshold\": 1,
-    \"UnhealthyThreshold\": 5
-  }
-}"
-
-# Copy ServiceUrl from:
-aws apprunner list-services --region "$AWS_REGION"
-```
-
-**Secrets:** after create, open the service in the console → **Configuration** → **Environment variables** → add `ANTHROPIC_API_KEY` as a **Secret** (and `DATABASE_URL` if you use Postgres). That is the simplest path; do not put the key on the CLI argv in shell history if you can avoid it.
-
-Optional SSM parameter (then reference it from the console as a secret from SSM/Secrets Manager):
-
-```bash
-aws ssm put-parameter --region "$AWS_REGION" \
-  --name /clarity/ANTHROPIC_API_KEY \
-  --type SecureString \
-  --value 'sk-ant-...'   # paste locally; do not commit
-```
-
-### Optional: Dockerfile → ECR → App Runner
-
-```bash
-export AWS_REGION=us-east-1
-export ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
-export REPO=clarity-api
-
-aws ecr create-repository --repository-name "$REPO" --region "$AWS_REGION" || true
-aws ecr get-login-password --region "$AWS_REGION" \
-  | docker login --username AWS --password-stdin "$ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com"
-
-docker build -t "$REPO" .
-docker tag "$REPO:latest" "$ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com/$REPO:latest"
-docker push "$ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com/$REPO:latest"
-```
-
-Then create an App Runner service with **Container registry** → that ECR image, port `3000`, health `/api/health`, env `ANTHROPIC_API_KEY`.
-
-### Point Expo `API_URL` at AWS
+### Point Expo `API_URL` at EC2
 
 In `~/clairtyappv2.0/src/constants/index.js`:
 
 ```js
-export const API_URL = 'https://YOUR-ID.REGION.awsapprunner.com';
-// or your Railway URL if you stay on Railway
+export const API_URL = 'http://PUBLIC_IP:3000';
+// after nginx + TLS:
+// export const API_URL = 'https://api.YOURDOMAIN.com';
 ```
 
-Restart Metro. Smoke-test:
-
-```bash
-curl -s https://YOUR-ID.REGION.awsapprunner.com/api/health
-```
+Restart Metro. Prefer HTTPS for physical devices / production.
 
 ### Cost caveats (ballpark)
 
-- **App Runner**: provisioned instance time (even idle) + requests. Smallest size is often on the order of **a few–tens of USD/month** if left running; scale-to-zero is limited compared to pure serverless. Delete the service when unused.
-- **Anthropic API**: billed separately per token (usually the dominant chat cost).
-- **Postgres / RDS**: only if you set `DATABASE_URL` — smallest RDS adds its own monthly floor; chat-only can omit it.
-- Avoid ECS/Fargate + ALB for this app unless you need that stack — more moving parts and usually higher fixed cost for one Express process.
+- **EC2**: instance hours (stop or terminate when unused). Elastic IP costs if allocated but unused.
+- **Anthropic API**: per-token (usually the dominant chat cost).
+- **Postgres / RDS**: only if you set `DATABASE_URL`.
+- No App Runner / ECS required for this single Express process.
 
 ## Stack
 
 - React 18 + Vite + Tailwind (web)
 - Express (`/api/chat` → Anthropic Messages API, sync, goals, agents)
 - Postgres (optional locally / on AWS)
-- AWS App Runner (`apprunner.yaml` + optional `Dockerfile`) or Railway
+- AWS **EC2** (Node 20 + pm2; optional nginx) or Railway
 - `expo-server-sdk` (server-side push only — this repo is not an Expo app)
